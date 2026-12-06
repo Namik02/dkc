@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!--
+    Original DyNamik app icon.
+
+    Design: a rounded dark square (matching the in-app dark theme
+    background) holding a single abstract monogram that fuses two ideas —
+    a stylised "D" and an open circuit/key-notch — rendered in the app's
+    own accent-blue gradient. No third-party marks, characters, or brand
+    elements of any kind are referenced; every shape here is original to
+    this icon.
+  -->
+  <defs>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3aa6ff" />
+      <stop offset="100%" stop-color="#1f8fef" />
+    </linearGradient>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#121418" />
+      <stop offset="100%" stop-color="#0b0d10" />
+    </linearGradient>
+  </defs>
+
+  <!-- rounded-square backdrop -->
+  <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224" fill="url(#bg)" />
+
+  <!-- outer ring suggesting a connection/port -->
+  <circle cx="512" cy="512" r="300" fill="none" stroke="url(#accent)" stroke-width="40" opacity="0.25" />
+
+  <!--
+    Monogram: a thick "D" stroke, with its vertical spine cut by a
+    key-notch gap and a short circuit-trace tail extending from the
+    opening — reads as "D" for DyNamik at a glance, and as an open
+    lock / live connection at a closer look.
+  -->
+  <g>
+    <!-- D bowl -->
+    <path
+      d="M 392 272
+         L 392 752
+         L 560 752
+         C 696 752 792 648 792 512
+         C 792 376 696 272 560 272
+         Z"
+      fill="none"
+      stroke="url(#accent)"
+      stroke-width="72"
+      stroke-linejoin="round"
+    />
+    <!-- key-notch gap cut into the spine -->
+    <rect x="356" y="462" width="108" height="100" fill="url(#bg)" />
+    <!-- circuit-trace tail reaching left from the notch -->
+    <path
+      d="M 356 512 L 236 512"
+      fill="none"
+      stroke="url(#accent)"
+      stroke-width="36"
+      stroke-linecap="round"
+    />
+    <circle cx="208" cy="512" r="40" fill="url(#accent)" />
+  </g>
+</svg>

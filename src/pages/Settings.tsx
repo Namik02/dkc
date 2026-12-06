@@ -240,9 +240,17 @@ export function SettingsPage() {
         <p style={{ color: "var(--dk-text-secondary)", fontSize: 13 }}>
           DyNamik integrates with, or plans to integrate with, third-party open-source projects
           under their own licences (the Unlicense, GPL-3.0-or-later) and with separately-licensed
-          proprietary software (E-Sys). See <code>docs/THIRD_PARTY_NOTICES.md</code> in the
-          project repository for the full register, and{" "}
-          <code>docs/THIRD_PARTY_SOURCES.md</code> for the upstream research behind it.
+          proprietary software (E-Sys). DyNamik never bundles or redistributes any of these —
+          each is detected on, and invoked against, a copy the user separately obtained. See{" "}
+          <code>docs/THIRD_PARTY_NOTICES.md</code> in the project repository for the full
+          register, <code>docs/THIRD_PARTY_SOURCES.md</code> for the upstream research behind
+          it, and <code>docs/licenses/</code> for the generated dependency-license reports.
+        </p>
+        <h4 style={{ marginBottom: 6 }}>End User Licence Agreement</h4>
+        <p style={{ color: "var(--dk-text-secondary)", fontSize: 13 }}>
+          See <code>docs/EULA.md</code> in the project repository.{" "}
+          <strong>This is a drafting placeholder, not a reviewed legal document</strong> — it has
+          not been reviewed by a lawyer and must not be relied on for a paying customer.
         </p>
       </div>
     </>

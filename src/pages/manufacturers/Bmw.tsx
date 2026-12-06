@@ -1,71 +1,111 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
 import { WorkflowStepper } from "@/components/WorkflowStepper";
 import { BackupPanel } from "@/components/BackupPanel";
+import { PreparationPanel } from "@/components/PreparationPanel";
 import { SshRootPanel } from "@/components/SshRootPanel";
+import { RestoreCodingPanel } from "@/components/RestoreCodingPanel";
 import { McuStorePanel } from "@/components/McuStorePanel";
+import { CompletionPanel } from "@/components/CompletionPanel";
 import { useAppState } from "@/state/AppStateContext";
-import type { BmwModelReferenceEntry, WorkflowStage } from "@/types";
+import {
+  WORKFLOW_STAGE_ORDER,
+  type BmwModelReferenceEntry,
+  type CompatibilityResult,
+  type WorkflowStage,
+  type WorkflowStageId,
+} from "@/types";
 
-// The 7 stages from section 5 of the project brief. Only stage 1's
-// *display* exists right now — none of the backend calls behind any stage
-// are implemented. See docs/PROJECT_STATUS.md.
-const stages: WorkflowStage[] = [
-  {
-    id: "vehicle_identification",
+// The 7 stages from section 5 of the project brief. Real as of Phase 6:
+// `state` below is computed from the backend's own WorkflowSession
+// (src-tauri/src/installation/mod.rs) rather than hardcoded — the stepper
+// shows where the guided session actually is, not a fixed mockup.
+const STAGE_INFO: Record<WorkflowStageId, { title: string; description: string }> = {
+  vehicle_identification: {
     title: "Vehicle identification",
     description: "Detect ENET connection, identify the vehicle and MGU, check compatibility.",
-    state: "available",
   },
-  {
-    id: "preparation",
+  preparation: {
     title: "Preparation",
     description: "Confirm parked, stable power, network connection, required software and E-Sys.",
-    state: "locked",
   },
-  {
-    id: "backup",
+  backup: {
     title: "Backup",
     description: "Guide E-Sys backup, validate required files, create a protected backup folder.",
-    state: "locked",
   },
-  {
-    id: "ssh_root",
+  ssh_root: {
     title: "SSH Root",
     description: "Re-confirm compatibility, obtain explicit consent, execute the SSH-root procedure.",
-    state: "locked",
   },
-  {
-    id: "restore_coding",
+  restore_coding: {
     title: "Restore coding",
     description: "Guide E-Sys restoration, validate coding data, require additional confirmation.",
-    state: "locked",
   },
-  {
-    id: "install_mgu_store",
+  install_mgu_store: {
     title: "Install MGU Store",
     description: "Verify SSH access and run the original MGU Store installer.",
-    state: "locked",
   },
-  {
-    id: "completion",
+  completion: {
     title: "Completion",
     description: "Installation report: vehicle info, MGU version, SSH status, backup location, log.",
-    state: "locked",
   },
-];
+};
 
 export function BmwPage() {
   const [modelReference, setModelReference] = useState<BmwModelReferenceEntry[]>([]);
-  const { lastScannedVin } = useAppState();
+  const { lastScannedVin, setLastScannedVin } = useAppState();
+
+  const [currentStage, setCurrentStage] = useState<WorkflowStageId>("vehicle_identification");
+  const [failed, setFailed] = useState(false);
+  const [compatibility, setCompatibility] = useState<CompatibilityResult | null>(null);
+  const autoAdvancedRef = useRef(false);
+
+  const refreshWorkflow = useCallback(async () => {
+    const [stage, isFailed] = await Promise.all([
+      invoke<WorkflowStageId>("workflow_current_stage"),
+      invoke<boolean>("workflow_is_failed"),
+    ]);
+    setCurrentStage(stage);
+    setFailed(isFailed);
+  }, []);
 
   useEffect(() => {
     invoke<BmwModelReferenceEntry[]>("bmw_model_reference")
       .then(setModelReference)
       .catch(() => setModelReference([]));
-  }, []);
+    refreshWorkflow();
+  }, [refreshWorkflow]);
+
+  // Stage 1 completes as soon as a vehicle is identified — the real
+  // signal already produced by the Scan page. Guarded so it only fires
+  // once per scan rather than on every re-render.
+  useEffect(() => {
+    if (lastScannedVin && currentStage === "vehicle_identification" && !failed && !autoAdvancedRef.current) {
+      autoAdvancedRef.current = true;
+      invoke("workflow_advance").then(refreshWorkflow);
+    }
+    if (!lastScannedVin) {
+      autoAdvancedRef.current = false;
+    }
+  }, [lastScannedVin, currentStage, failed, refreshWorkflow]);
+
+  const currentIndex = WORKFLOW_STAGE_ORDER.indexOf(currentStage);
+
+  const stages: WorkflowStage[] = WORKFLOW_STAGE_ORDER.map((id, i) => ({
+    id,
+    ...STAGE_INFO[id],
+    state: failed && i === currentIndex ? "failed" : i < currentIndex ? "complete" : i === currentIndex ? "available" : "locked",
+  }));
+
+  const resetSession = async () => {
+    await invoke("workflow_reset");
+    setCompatibility(null);
+    setLastScannedVin(null);
+    autoAdvancedRef.current = false;
+    await refreshWorkflow();
+  };
 
   return (
     <>
@@ -110,22 +150,58 @@ export function BmwPage() {
         <h3 style={{ marginTop: 24, marginBottom: 12 }}>UNLOCK MGU STORE — workflow</h3>
         <WorkflowStepper stages={stages} />
 
-        <button className="btn btn-primary" disabled style={{ marginTop: 20 }}>
-          Begin Workflow (requires vehicle connection)
-        </button>
+        {failed && (
+          <div className="warning-box" style={{ marginTop: 16 }}>
+            <strong>This guided session ended in failure</strong> at {STAGE_INFO[currentStage].title}.
+            Per section 4.5/4.7, DyNamik does not silently retry — start a new session from the
+            Completion panel once you've addressed the cause, or re-scan the vehicle.
+          </div>
+        )}
       </div>
 
       {lastScannedVin ? (
         <>
-          <BackupPanel vin={lastScannedVin} />
-          <SshRootPanel vin={lastScannedVin} />
-          <McuStorePanel vin={lastScannedVin} />
+          {currentIndex >= WORKFLOW_STAGE_ORDER.indexOf("preparation") && (
+            <PreparationPanel currentStage={currentStage} onAdvance={refreshWorkflow} />
+          )}
+          {currentIndex >= WORKFLOW_STAGE_ORDER.indexOf("backup") && (
+            <BackupPanel vin={lastScannedVin} currentStage={currentStage} onAdvance={refreshWorkflow} />
+          )}
+          {currentIndex >= WORKFLOW_STAGE_ORDER.indexOf("ssh_root") && (
+            <SshRootPanel
+              vin={lastScannedVin}
+              currentStage={currentStage}
+              onAdvance={refreshWorkflow}
+              compatibility={compatibility}
+              onCompatibilityConfirmed={setCompatibility}
+            />
+          )}
+          {currentIndex >= WORKFLOW_STAGE_ORDER.indexOf("restore_coding") && (
+            <RestoreCodingPanel vin={lastScannedVin} currentStage={currentStage} onAdvance={refreshWorkflow} />
+          )}
+          {currentIndex >= WORKFLOW_STAGE_ORDER.indexOf("install_mgu_store") && (
+            <McuStorePanel
+              vin={lastScannedVin}
+              currentStage={currentStage}
+              onAdvance={refreshWorkflow}
+              compatibility={compatibility}
+            />
+          )}
+          {currentStage === "completion" && (
+            <CompletionPanel
+              vin={lastScannedVin}
+              architecture={compatibility?.architecture ?? ""}
+              compatibilityStatus={compatibility?.status ?? null}
+              onReset={resetSession}
+            />
+          )}
         </>
       ) : (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Backup</h3>
+          <h3 style={{ marginTop: 0 }}>Guided workflow</h3>
           <p className="empty-state">
-            Scan your vehicle first (Scan My Vehicle) — the backup folder is keyed to its VIN.
+            Scan your vehicle first (Scan My Vehicle) — the workflow and backup folder are both
+            keyed to its VIN.
           </p>
         </div>
       )}

@@ -10,20 +10,35 @@ import {
   type CompatibilityResult,
   type KeyStatus,
   type SshRootExecutionResult,
+  type WorkflowStageId,
 } from "@/types";
 
-/** Real as of Phase 4. Wraps the upstream idrive7-8-ssh-root tool:
- * read-only `status` (raw output shown as-is, never parsed), manual
- * architecture confirmation feeding the real compatibility engine, key
- * import into the OS credential store, a plain TCP reachability check,
- * and the guarded `flash` path. See
- * src-tauri/src/tool_integration/ssh_root.rs for the safety gating. */
-export function SshRootPanel({ vin }: { vin: string }) {
+/** Real as of Phase 4 (wrapper) and Phase 6 (stage gating). Wraps the
+ * upstream idrive7-8-ssh-root tool: read-only `status` (raw output shown
+ * as-is, never parsed), manual architecture confirmation feeding the
+ * real compatibility engine, key import into the OS credential store, a
+ * plain TCP reachability check, and the guarded `flash` path. See
+ * src-tauri/src/tool_integration/ssh_root.rs for the safety gating.
+ * Architecture/compatibility are lifted to the BMW page so the
+ * Completion report and the mgu-store panel can read the same
+ * confirmed value rather than each re-deriving their own. */
+export function SshRootPanel({
+  vin,
+  currentStage,
+  onAdvance,
+  compatibility,
+  onCompatibilityConfirmed,
+}: {
+  vin: string;
+  currentStage: WorkflowStageId;
+  onAdvance: () => void;
+  compatibility: CompatibilityResult | null;
+  onCompatibilityConfirmed: (result: CompatibilityResult) => void;
+}) {
+  const architecture: BmwArchitecture | "" = compatibility?.architecture ?? "";
+
   const [statusResult, setStatusResult] = useState<SshRootExecutionResult | null>(null);
   const [runningStatus, setRunningStatus] = useState(false);
-
-  const [architecture, setArchitecture] = useState<BmwArchitecture | "">("");
-  const [compatibility, setCompatibility] = useState<CompatibilityResult | null>(null);
 
   const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null);
   const [importingKey, setImportingKey] = useState(false);
@@ -69,14 +84,13 @@ export function SshRootPanel({ vin }: { vin: string }) {
   };
 
   const confirmArchitecture = async (arch: BmwArchitecture) => {
-    setArchitecture(arch);
     const [generation, variant] =
       arch === "id7" ? ["id7", null] : arch === "id8-bdc3" ? ["id8", "bdc3"] : ["id8", "bcp"];
     const result = await invoke<CompatibilityResult>("bmw_check_compatibility", {
       infotainmentGeneration: generation,
       bdcVariant: variant,
     });
-    setCompatibility(result);
+    onCompatibilityConfirmed(result);
   };
 
   const importKey = async () => {
@@ -115,15 +129,30 @@ export function SshRootPanel({ vin }: { vin: string }) {
         backupVerified,
       });
       setFlashResult(result);
+      if (result.success) {
+        await invoke("workflow_advance");
+      } else {
+        // Flash is single-attempt by design (SshRootSession never allows
+        // a second one) — a reported failure here is a genuine dead end
+        // for this guided session, not something to silently retry.
+        await invoke("workflow_mark_failed");
+      }
+      onAdvance();
     } catch (e) {
       setFlashError(String(e));
+      await invoke("workflow_mark_failed");
+      onAdvance();
     } finally {
       setFlashing(false);
     }
   };
 
   const canFlash =
-    architecture !== "" && compatibility?.status === "compatible" && backupVerified && confirmFlash;
+    currentStage === "ssh_root" &&
+    architecture !== "" &&
+    compatibility?.status === "compatible" &&
+    backupVerified &&
+    confirmFlash;
 
   return (
     <div className="card">

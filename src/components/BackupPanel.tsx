@@ -2,13 +2,21 @@ import { useEffect, useState, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Badge } from "@/components/Badge";
-import { BACKUP_ARTEFACT_KINDS, type BackupArtefactKind, type BackupManifest } from "@/types";
+import { BACKUP_ARTEFACT_KINDS, type BackupArtefactKind, type BackupManifest, type WorkflowStageId } from "@/types";
 
 /** Real as of Phase 3. Registers exported E-Sys files into a protected,
  * per-vehicle backup directory and shows file-level verification status.
  * See src-tauri/src/backup/mod.rs for exactly what "verified" means here
  * (integrity, not semantic correctness of the BMW data). */
-export function BackupPanel({ vin }: { vin: string }) {
+export function BackupPanel({
+  vin,
+  currentStage,
+  onAdvance,
+}: {
+  vin: string;
+  currentStage: WorkflowStageId;
+  onAdvance: () => void;
+}) {
   const [manifest, setManifest] = useState<BackupManifest | null>(null);
   const [busyKind, setBusyKind] = useState<BackupArtefactKind | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +54,17 @@ export function BackupPanel({ vin }: { vin: string }) {
   const overallReady = manifest
     ? manifest.hasUntouchedCopy && BACKUP_ARTEFACT_KINDS.every((k) => isVerified(k.kind)?.verified)
     : false;
+
+  const [advancing, setAdvancing] = useState(false);
+  const confirmBackup = async () => {
+    setAdvancing(true);
+    try {
+      await invoke("workflow_advance");
+      onAdvance();
+    } finally {
+      setAdvancing(false);
+    }
+  };
 
   return (
     <div className="card">
@@ -100,6 +119,16 @@ export function BackupPanel({ vin }: { vin: string }) {
           ? "All three artefacts are present with a verified, protected second copy."
           : "Flashing must not proceed until all three artefacts above show Verified."}
       </div>
+
+      <button
+        className="btn btn-primary"
+        style={{ marginTop: 14 }}
+        disabled={!overallReady || currentStage !== "backup" || advancing}
+        onClick={confirmBackup}
+        type="button"
+      >
+        {advancing ? "Confirming…" : "Confirm backup — continue"}
+      </button>
     </div>
   );
 }

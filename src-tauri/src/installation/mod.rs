@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
 pub enum Stage {
     VehicleIdentification,
     Preparation,
@@ -78,6 +79,14 @@ impl WorkflowSession {
     pub fn is_failed(&self) -> bool {
         self.failed_at.is_some()
     }
+
+    /// Starts a fresh guided session — used when a new vehicle is
+    /// scanned, or deliberately after a failure (the only way to retry,
+    /// per the error message on `AlreadyFailed`: a new session, not a
+    /// silent re-attempt of the failed stage).
+    pub fn reset(&mut self) {
+        *self = Self::new();
+    }
 }
 
 impl Default for WorkflowSession {
@@ -111,5 +120,27 @@ mod tests {
         assert_eq!(session.current_stage(), Stage::Preparation);
         session.complete_current_and_advance().unwrap();
         assert_eq!(session.current_stage(), Stage::Backup);
+    }
+
+    #[test]
+    fn reset_clears_failure_and_returns_to_the_start() {
+        let mut session = WorkflowSession::new();
+        session.complete_current_and_advance().unwrap();
+        session.mark_failed();
+        assert!(session.is_failed());
+
+        session.reset();
+
+        assert!(!session.is_failed());
+        assert_eq!(session.current_stage(), Stage::VehicleIdentification);
+    }
+
+    #[test]
+    fn cannot_advance_past_the_final_stage() {
+        let mut session = WorkflowSession::new();
+        for _ in 0..Stage::ORDER.len() + 2 {
+            session.complete_current_and_advance().unwrap();
+        }
+        assert_eq!(session.current_stage(), Stage::Completion);
     }
 }

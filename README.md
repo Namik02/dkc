@@ -4,12 +4,15 @@ Commercial desktop application for guided vehicle infotainment coding, software
 modification, feature activation and compatible infotainment enhancements
 across multiple vehicle manufacturers.
 
-**Phase 1 status:** application foundation only. See
+**Status: Phases 1-7 of 7 built** (application foundation, BMW ENET
+connection, E-Sys detection + backup, SSH-root wrapper, mgu-store wrapper,
+complete guided workflow, commercial packaging groundwork). See
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for exactly what is
-implemented, partially implemented, or a placeholder. The only manufacturer
-with a working (in-progress) module is BMW, and BMW's SSH-root / MGU Store
-flashing functionality is **not yet implemented** — see that file before
-assuming anything works end to end.
+implemented, partially implemented, or a placeholder — in particular, none
+of this has been tested against a real vehicle, and packaging items that
+need real legal review or a real code-signing certificate are explicitly
+flagged as not done. The only manufacturer with a working module is BMW;
+Audi/VW/Mercedes-Benz remain "coming soon" placeholders.
 
 ## Why Tauri + React + Rust
 
@@ -47,7 +50,9 @@ dkc/
 ├── docs/
 │   ├── PROJECT_STATUS.md          # Implemented / partial / placeholder — read this first
 │   ├── THIRD_PARTY_SOURCES.md     # Upstream project research (required by section 9/13)
-│   └── THIRD_PARTY_NOTICES.md     # License register
+│   ├── THIRD_PARTY_NOTICES.md     # License register
+│   ├── EULA.md / EULA.txt         # Draft End User Licence Agreement (unreviewed — see file header)
+│   └── licenses/                  # Generated dependency-license scans (Rust + npm)
 └── ARCHITECTURE.md
 ```
 
@@ -62,11 +67,24 @@ npm install
 npm run tauri dev
 ```
 
-To build a release bundle:
+To build a release bundle (produces a Windows `.msi` and NSIS `.exe`
+installer, per `src-tauri/tauri.conf.json`'s `bundle.targets`):
 
 ```bash
 npm run tauri build
 ```
+
+This requires the Windows-only WiX and NSIS (`makensis`) toolchains that
+`tauri build` expects on the host machine — it can only be run on Windows
+(or a Windows CI runner), not on Linux/macOS dev machines. `cargo check` /
+`cargo test` (Rust) and `npm run build` (`tsc && vite build`, frontend)
+can be run anywhere and are what CI/this environment actually verifies; see
+`docs/PROJECT_STATUS.md`'s Phase 7 notes for exactly what has and hasn't
+been exercised.
+
+The release build is unsigned (no code-signing certificate is configured
+yet — see `docs/PROJECT_STATUS.md`), so Windows SmartScreen will warn on
+first run until that's addressed.
 
 ## Simulation mode
 

@@ -5,8 +5,58 @@ truth for what is implemented, partially implemented, or a placeholder.
 Nothing here should be taken as "working" beyond what's stated.
 This covers Phase 1 (Application foundation), Phase 2 (BMW vehicle
 connection), Phase 3 (E-Sys integration + backup), Phase 4 (SSH Root
-wrapper + SSH Manager), Phase 5 (mgu-store installer wrapper) and Phase 6
-(complete workflow integration).
+wrapper + SSH Manager), Phase 5 (mgu-store installer wrapper), Phase 6
+(complete workflow integration) and Phase 7 (commercial packaging).
+
+## Implemented in Phase 7 (new)
+
+- **Real app icon set** — `src-tauri/icons/` now holds an actual
+  generated icon set (including `.ico` for Windows and `.icns` for
+  macOS) instead of the Phase 1-6 generic placeholder square, produced
+  by `tauri icon` from an original SVG design (no third-party marks).
+  `tauri.conf.json`'s `bundle.icon` array points at the real files.
+- **Installer metadata** — `tauri.conf.json`'s `bundle` section now sets
+  `publisher`, `copyright`, `category`, `shortDescription`,
+  `longDescription`, and `licenseFile` (pointing at `docs/EULA.txt`, a
+  plain-text copy of `docs/EULA.md` for the NSIS/WiX license screen,
+  which can't render Markdown).
+- **Draft EULA** (`docs/EULA.md` / `docs/EULA.txt`) — a structural
+  placeholder, explicitly marked as such, covering acceptance, licence
+  grant, third-party tools, warranty, liability, the vehicle-modification
+  risk acknowledgment, export control, and governing law. Every section
+  that requires an actual legal or business decision (pricing model,
+  liability wording, governing jurisdiction) is left as a labeled
+  placeholder rather than invented — see the file's own header for what
+  must happen before it can be shown to a paying customer.
+- **GPL-3.0/Unlicense distribution-method decision recorded** —
+  `docs/THIRD_PARTY_NOTICES.md` now states, as a fact about the Phase 7
+  packaging config (not a legal opinion), that DyNamik's installer
+  bundles neither `idrive7-8-ssh-root` nor `mgu-store`: both are only
+  ever detected on, and invoked against, a copy the user separately
+  obtained, exactly as `tool_integration::ssh_root` and
+  `tool_integration::mgu_store` have worked since Phase 4/5. Whether
+  that is sufficient under GPL-3.0 still needs real legal review — the
+  file says so explicitly and this status doc is not overstating it.
+- **Dependency license scan** — `docs/licenses/rust-dependencies.txt`
+  (560 resolved crates, via `cargo metadata`) and
+  `docs/licenses/npm-dependencies.txt` (77 packages, via each installed
+  package's own `package.json`) confirm no GPL/LGPL/AGPL-licensed
+  framework/tooling dependency exists anywhere in either stack. A
+  factual scan, regenerable before each release — not a substitute for
+  the legal review the two integrated BMW tools still need.
+- **Settings → About** now also states the EULA's draft/unreviewed
+  status and that none of the three third-party tools is ever bundled,
+  rather than only linking the notices file as before.
+- Verified: cargo check, cargo test (64/64 passing, no new Rust tests —
+  this phase is packaging/config/docs, not new application logic), tsc
+  --noEmit, vite build all succeed. `tauri.conf.json` is valid JSON and
+  its new fields match the current Tauri v2 `BundleConfig` schema
+  (checked against the published schema/reference, not guessed).
+  **Not verified, and cannot be in this Linux sandbox:** actually
+  running `tauri build` to produce a real `.msi`/`.exe` — both targets
+  require their respective Windows-only bundling toolchains (WiX,
+  NSIS/makensis), which aren't available here. The config has been
+  checked for correctness, not exercised end-to-end.
 
 ## Implemented in Phase 6 (new)
 
@@ -250,8 +300,25 @@ wrapper + SSH Manager), Phase 5 (mgu-store installer wrapper) and Phase 6
 - **Update Manager** — empty module, no logic.
 - **Central/remote database** — only the local schema exists; no sync layer.
 - **Audi/VW/Mercedes-Benz features** — UI placeholders only, per section 8's explicit instruction. No code reads the candidate source repos listed for those manufacturers.
-- **Packaging/code-signing/installer** (Phase 7) — not started.
-- **Legal review of GPL-3.0 (mgu-store) and Unlicense (idrive7-8-ssh-root) distribution obligations** — not performed. This is a real prerequisite to any commercial release that bundles or redistributes either project, not just paperwork; see `docs/THIRD_PARTY_NOTICES.md`.
+- **Code signing** — not started, and not something this environment can
+  do: it requires a real code-signing certificate (Windows Authenticode)
+  issued to a verified legal entity, which doesn't exist yet. `tauri.conf.json`
+  has no `certificateThumbprint`/`digestAlgorithm` configured; an
+  unsigned `.msi`/`.exe` will trigger OS/SmartScreen warnings until this
+  is addressed.
+- **Producing an actual installer artifact** — the `bundle` config is in
+  place (icon, metadata, license file) and validated for correctness,
+  but running `tauri build` to produce a real `.msi` or NSIS `.exe`
+  needs Windows-only tooling (WiX, makensis) this Linux sandbox doesn't
+  have. Someone needs to run the build on Windows (or a Windows CI
+  runner) before a real installer exists.
+- **Auto-update / signed update artifacts** — the Update Manager remains
+  an empty module (unchanged from Phase 1); `bundle.createUpdaterArtifacts`
+  is intentionally left unset rather than turned on without an update
+  signing key and server.
+- **Legal review of GPL-3.0 (mgu-store) and Unlicense (idrive7-8-ssh-root) distribution obligations** — the Phase 7 packaging decision (never bundle either tool; detect and invoke only a separately-obtained copy) is now recorded as a fact in `docs/THIRD_PARTY_NOTICES.md`, but whether that decision is itself sufficient under GPL-3.0 has not had real legal review. Treat it as a documented engineering choice, not a legal clearance.
+- **Legal review of the EULA** — `docs/EULA.md` is a structural draft with explicit placeholders (licence grant, warranty, liability, governing law); no lawyer has reviewed it and it must not be shown to a paying customer as-is.
+- **Business/legal entity details** — publisher name, copyright holder, and governing jurisdiction used in `tauri.conf.json` and the EULA draft are placeholders ("DyNamik"), not a confirmed registered legal entity.
 
 ## Explicit safety posture carried from day one (not a placeholder — this is real)
 

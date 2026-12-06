@@ -1,20 +1,32 @@
 import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
+import { useAppState } from "@/state/AppStateContext";
+import type { ScanResult } from "@/types";
 
-type ScanState = "idle" | "scanning" | "done";
+type UiState = "idle" | "scanning" | "done" | "error";
 
-// PLACEHOLDER: no real scanning backend exists yet (Phase 2 for BMW; other
-// manufacturers later still). This page implements the interface and UI
-// flow section 3 asks for, wired to a fake delay instead of a real
-// Tauri command, so the eventual backend integration is a drop-in swap.
 export function ScanVehicle() {
-  const [state, setState] = useState<ScanState>("idle");
+  const { settings } = useAppState();
+  const [uiState, setUiState] = useState<UiState>("idle");
+  const [result, setResult] = useState<ScanResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const runScan = () => {
-    setState("scanning");
-    // Placeholder timer standing in for invoke("scan_vehicle").
-    setTimeout(() => setState("done"), 1500);
+  const runScan = async () => {
+    setUiState("scanning");
+    setError(null);
+    try {
+      // Real backend call as of Phase 2 — BMW only. Other manufacturers'
+      // scanners exist but always resolve to NotSupported (see
+      // src-tauri/src/vehicle_detection/mod.rs).
+      const scanResult = await invoke<ScanResult>("bmw_scan_vehicle");
+      setResult(scanResult);
+      setUiState("done");
+    } catch (e) {
+      setError(String(e));
+      setUiState("error");
+    }
   };
 
   return (
@@ -27,29 +39,67 @@ export function ScanVehicle() {
       <div className="card">
         <p style={{ color: "var(--dk-text-secondary)", fontSize: 13 }}>
           Scanning looks for a connected diagnostic interface and attempts to identify your
-          vehicle's manufacturer, model, production year, head unit, infotainment generation,
-          hardware and firmware version. Nothing is scanned until you press the button below.
+          vehicle over a standard DoIP (ISO 13400-2) discovery broadcast. Nothing is scanned
+          until you press the button below. Currently only BMW is implemented — other
+          manufacturers will report "not supported yet."
         </p>
 
-        <button className="btn btn-primary" onClick={runScan} disabled={state === "scanning"}>
-          {state === "scanning" ? "SCANNING…" : "SCAN MY VEHICLE"}
+        <button className="btn btn-primary" onClick={runScan} disabled={uiState === "scanning"}>
+          {uiState === "scanning" ? "SCANNING…" : "SCAN MY VEHICLE"}
         </button>
 
-        {state === "done" && (
-          <div style={{ marginTop: 20 }}>
-            <div className="warning-box">
-              <strong>Vehicle identification is not yet implemented.</strong> This is placeholder
-              output — no real diagnostic interface was queried. BMW identification is the first
-              manufacturer planned (Phase 2); other manufacturers remain architecture-only.
-            </div>
-            <div style={{ marginTop: 16, display: "flex", gap: 10 }}>
-              <Badge variant="muted">Manufacturer: not detected</Badge>
-              <Badge variant="muted">Head unit: not detected</Badge>
-              <Badge variant="muted">Compatibility: not verified</Badge>
-            </div>
+        {settings.simulationMode && (
+          <p style={{ color: "var(--dk-sim)", fontSize: 12, marginTop: 10 }}>
+            Simulation Mode is on — this will return a synthetic result, not a real scan.
+          </p>
+        )}
+
+        {uiState === "error" && (
+          <div className="warning-box" style={{ marginTop: 20 }}>
+            <strong>Scan failed to run.</strong> {error}
           </div>
         )}
+
+        {uiState === "done" && result && <ScanResultView result={result} />}
       </div>
     </>
+  );
+}
+
+function ScanResultView({ result }: { result: ScanResult }) {
+  if ("Identified" in result) {
+    const v = result.Identified;
+    return (
+      <div style={{ marginTop: 20 }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+          <Badge variant="success">Manufacturer: {v.manufacturer}</Badge>
+          <Badge variant="muted">VIN: {v.vin ?? "unknown"}</Badge>
+          <Badge variant="warning">Infotainment generation: not yet confirmed</Badge>
+        </div>
+        <div className="warning-box">
+          <strong>Head unit identification is partial.</strong> DyNamik confirmed a vehicle is
+          connected and read its VIN over DoIP (a standard diagnostic discovery protocol), but
+          confirming the exact MGU/infotainment generation requires the SSH-root tool's
+          read-only <code style={{ fontFamily: "var(--dk-font-mono)" }}>status</code> check,
+          which is not implemented yet (Phase 4). Compatibility will show{" "}
+          <strong>COMPATIBILITY NOT VERIFIED</strong> until then.
+        </div>
+      </div>
+    );
+  }
+
+  if ("NotSupported" in result) {
+    return (
+      <div className="warning-box" style={{ marginTop: 20 }}>
+        <strong>{result.NotSupported.manufacturer} is not supported yet.</strong> Only BMW
+        scanning is implemented so far.
+      </div>
+    );
+  }
+
+  return (
+    <div className="warning-box" style={{ marginTop: 20 }}>
+      <strong>No vehicle found.</strong> {result.Failed.reason}
+    </div>
   );
 }

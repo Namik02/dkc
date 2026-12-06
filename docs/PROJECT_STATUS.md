@@ -3,9 +3,52 @@
 Per section 12/13 of the project brief: this file is the single source of
 truth for what is implemented, partially implemented, or a placeholder.
 Nothing here should be taken as "working" beyond what's stated.
-This is Phase 1 (Application foundation) only.
+This covers Phase 1 (Application foundation) and Phase 2 (BMW vehicle
+connection).
 
-## Implemented
+## Implemented in Phase 2 (new)
+
+- **ENET/DoIP connection detection** (`connection::bmw::EnetConnection`) —
+  real, not simulated: enumerates actual network adapters (via `if-addrs`)
+  for a 169.254.x.x link-local address consistent with ENET bring-up, then
+  attempts a genuine DoIP (ISO 13400-2) Vehicle Identification broadcast
+  and parses any Vehicle Announcement response. This is a published
+  international standard (used by essentially all modern vehicle
+  Ethernet diagnostic interfaces, BMW's ENET included) — not a
+  BMW-specific reverse-engineered protocol, and it reads only what the
+  standard defines (VIN, a logical gateway address, EID, GID). Verified
+  with unit tests, including an end-to-end request/response test against
+  a local mock UDP responder standing in for a vehicle — **not tested
+  against a real BMW**, since no hardware is available in this
+  environment. `CandidateFound` (adapter looks right, no response) and
+  `Verified` (a real DoIP response was parsed) are kept as distinct
+  states, per section 4.2.
+- **BMW vehicle identification** (`vehicle_detection::bmw::BmwScanner`) —
+  wired to the real connection detection above. When a VIN is received,
+  it's decoded for the two fields that are genuinely standardized
+  industry-wide: WMI (manufacturer check, from the public NHTSA WMI
+  registry) and the SAE/ISO model-year character (both 30-year-cycle
+  candidates returned, since the character alone is ambiguous). **Model
+  and chassis are deliberately left unidentified** — BMW does not publish
+  an open mapping from VIN digits to series/chassis, and inventing one
+  would violate section 10's "do not guess" instruction. Head unit
+  hardware/firmware version also stay unidentified; that needs the
+  SSH-root tool's `status` command (Phase 4).
+- **BMW model reference table** (`vehicle_detection::bmw_reference`) —
+  by explicit instruction, scoped to **3 Series (G20/G21) only**, noting
+  that pre-LCI cars commonly shipped with iDrive 7 and post-2022-LCI cars
+  commonly shipped with iDrive 8 (varies by trim/market — stated as such,
+  not asserted as a hard rule). Every other BMW model is intentionally
+  absent from this table rather than guessed at; the UI renders that as
+  "not catalogued yet," not as "incompatible." This table is purely
+  informational — it is never used to grant `CompatibilityStatus::Compatible`
+  on its own; only a confirmed infotainment generation does that.
+- Frontend: Scan My Vehicle and the BMW page now call the real Tauri
+  commands above instead of a fake timer, and render the honest partial
+  result (VIN found, generation not yet confirmed) rather than a
+  simulated "success."
+
+## Implemented in Phase 1
 
 - Desktop app shell (Tauri + React + TypeScript), dark theme, navigation between Dashboard / Scan My Vehicle / Manufacturers (BMW, Audi, Mercedes-Benz, Volkswagen) / Settings.
 - Dashboard layout: branding, "Scan My Vehicle" button, recently-connected list (empty state), connection status indicator, available-modifications list, installation history (empty state), app version, notifications area.
@@ -22,14 +65,13 @@ This is Phase 1 (Application foundation) only.
 
 ## Explicitly NOT implemented yet (placeholders only — do not treat as working)
 
-- **ENET connection detection** (Connection Manager) — `connection::bmw::detect_enet()` returns `ConnectionStatus::Unimplemented` always. No real network adapter inspection happens. Planned: Phase 2.
-- **Vehicle identification** (Vehicle Detection Engine) — no real VIN/head-unit/firmware reading. Planned: Phase 2.
 - **E-Sys integration** (Tool Integration Manager → `tool_integration::esys`) — detection of an installed E-Sys is stubbed to always return "not detected"; no launch, backup-monitoring or restoration-guidance logic exists yet. Planned: Phase 3.
 - **Backup validation** (Backup Manager) — the required-artefact list (FA, SVT, NCD/CAFD) is modeled in code as data, but there is no logic yet that creates, reads or validates real files. Planned: Phase 3.
 - **SSH-root wrapper** (`tool_integration::ssh_root`) — no subprocess invocation of the upstream tool exists. The "Flash + Enable" UI button in the workflow is present but disabled, with a tooltip explaining why. Planned: Phase 4.
 - **SSH key management** (SSH Manager) — no key generation, OS-credential-store integration, or connectivity validation exists yet. Planned: Phase 4.
 - **MGU Store installer wrapper** (`tool_integration::mgu_store`) — no subprocess invocation exists. Planned: Phase 5.
-- **Installation Manager execution** — the state machine's stage *definitions* exist and match section 5 exactly, but transitions between stages are not wired to real backend calls; the UI currently cannot progress past Stage 1 because Stage 1 itself (connection + identification) isn't implemented. Planned: across Phases 2-6.
+- **Installation Manager execution** — the state machine's stage *definitions* exist and match section 5 exactly, but transitions between stages are still not wired to real backend calls end-to-end. Stage 1 (connection + identification) now has real logic behind it (see above), but compatibility still correctly resolves to `NotVerified` until Phase 4 can confirm the actual infotainment generation, so the workflow still cannot progress past Stage 1 in practice. Planned: across Phases 3-6.
+- **Exact infotainment generation confirmation** — DyNamik can now tell a BMW is connected and read its VIN, but cannot yet confirm whether it's `id7`/`id8-bdc3`/`id8-bcp`; that requires the SSH-root tool's read-only `status` command (Phase 4). Until then, `bmw_check_compatibility` is never called with real data from a scan, only from the (currently unused in the UI) manual test command.
 - **Update Manager** — empty module, no logic.
 - **Central/remote database** — only the local schema exists; no sync layer.
 - **Audi/VW/Mercedes-Benz features** — UI placeholders only, per section 8's explicit instruction. No code reads the candidate source repos listed for those manufacturers.

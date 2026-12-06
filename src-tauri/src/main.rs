@@ -1,7 +1,6 @@
 // DyNamik desktop backend entry point.
 //
-// Phase 1 scope: wires up the module skeleton, logging, and the Tauri
-// command surface needed for the current (placeholder-heavy) frontend.
+// Wires up the module skeleton, logging, and the Tauri command surface.
 // See docs/PROJECT_STATUS.md for exactly what each module does and does
 // not do yet.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -33,6 +32,8 @@ fn main() {
             commands::set_simulation_mode,
             commands::bmw_check_compatibility,
             commands::bmw_detect_connection,
+            commands::bmw_scan_vehicle,
+            commands::bmw_model_reference,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DyNamik");

@@ -33,9 +33,9 @@ explicit public interface. None of the BMW-specific logic lives outside
 manufacturers plug into the same module interfaces later.
 
 1. **Application Core** (`core/`) — module registry, app state, startup/shutdown.
-2. **Vehicle Detection Engine** (`vehicle_detection/`) — manufacturer-agnostic trait (`VehicleScanner`); BMW scanner is the only real implementation target, others are unimplemented placeholders returning `ScanResult::NotSupported`.
+2. **Vehicle Detection Engine** (`vehicle_detection/`) — manufacturer-agnostic trait (`VehicleScanner`); BMW scanner is real as of Phase 2 (connection + VIN decode), others remain unimplemented placeholders returning `ScanResult::NotSupported`.
 3. **Compatibility Engine** (`compatibility/`) — BMW MGU compatibility matrix is implemented (data-driven, from upstream README), see below.
-4. **Connection Manager** (`connection/`) — manufacturer-agnostic `ConnectionMethod` trait; BMW ENET detector is a placeholder pending Phase 2.
+4. **Connection Manager** (`connection/`) — manufacturer-agnostic `ConnectionMethod` trait; BMW ENET detector is real as of Phase 2: real adapter enumeration plus a genuine DoIP (ISO 13400-2) vehicle-identification broadcast (`connection::doip`).
 5. **Tool Integration Manager** (`tool_integration/`) — wraps external tools (E-Sys, idrive7-8-ssh-root, mgu-store) as subprocess invocations; nothing is implemented yet beyond detection stubs.
 6. **Backup Manager** (`backup/`) — tracks required backup artefacts per vehicle; validation logic is a placeholder until the exact E-Sys export format is confirmed in Phase 3.
 7. **SSH Manager** (`ssh_manager/`) — credential storage interface (will use Windows Credential Manager via the `keyring` crate); key generation/import logic is a placeholder pending Phase 4.

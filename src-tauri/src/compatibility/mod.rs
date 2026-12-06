@@ -9,13 +9,19 @@
 
 use serde::{Deserialize, Serialize};
 
+// Explicit `rename`s so the JSON that crosses the IPC boundary is exactly
+// the upstream tool's own `--arch` flag values — one less thing to keep
+// in sync by hand between this enum and `cli_flag()` below.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BmwArchitecture {
     /// iDrive 7 MGU — upstream `--arch id7` (default)
+    #[serde(rename = "id7")]
     Id7,
     /// iDrive 8 MGU with BDC3 — upstream `--arch id8-bdc3`
+    #[serde(rename = "id8-bdc3")]
     Id8Bdc3,
     /// iDrive 8 MGU with BCP — upstream `--arch id8-bcp`
+    #[serde(rename = "id8-bcp")]
     Id8Bcp,
 }
 
@@ -30,6 +36,7 @@ impl BmwArchitecture {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CompatibilityStatus {
     Compatible,
     /// Could not confirm compatibility with reasonable confidence. The UI

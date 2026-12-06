@@ -1,15 +1,16 @@
 //! Tauri IPC command surface — the only functions the frontend can call.
-//! Kept intentionally small in Phase 1: only what the current (mostly
-//! placeholder) UI needs. Every command checks simulation mode before
-//! doing anything that would otherwise touch a real vehicle.
+//! Every command checks simulation mode before doing anything that would
+//! otherwise touch a real vehicle.
 
 use crate::compatibility::{self, CompatibilityResult};
 use crate::connection::{self, ConnectionMethod, ConnectionStatus};
 use crate::core::AppState;
+use crate::vehicle_detection::{bmw::BmwScanner, bmw_reference, ScanResult, VehicleScanner};
 use serde::Serialize;
 use tauri::State;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppSettingsDto {
     pub simulation_mode: bool,
     pub esys_install_path: Option<String>,
@@ -44,4 +45,15 @@ pub fn bmw_check_compatibility(
 pub fn bmw_detect_connection(state: State<AppState>) -> ConnectionStatus {
     let detector = connection::bmw::EnetConnection;
     detector.detect(state.is_simulation())
+}
+
+#[tauri::command]
+pub fn bmw_scan_vehicle(state: State<AppState>) -> ScanResult {
+    let scanner = BmwScanner;
+    scanner.scan(state.is_simulation())
+}
+
+#[tauri::command]
+pub fn bmw_model_reference() -> Vec<bmw_reference::ModelReferenceEntry> {
+    bmw_reference::bmw_model_reference()
 }

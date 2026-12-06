@@ -20,6 +20,7 @@ tracing-subscriber = { version = "0.3", features = ["fmt", "time"] }
 tracing-appender = "0.2"
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "1"
+if-addrs = "0.13"
 
 [features]
 # Disables the devtools shortcut in release builds — kept explicit rather

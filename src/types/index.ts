@@ -27,10 +27,12 @@ export interface ConnectionStatus {
   state: ConnectionState;
   adapterName: string | null;
   detail: string;
+  vin: string | null;
 }
 
-// PLACEHOLDER: real vehicle identification is not implemented (Phase 2).
-// This shape is what the UI expects once it is.
+// Real as of Phase 2 for BMW's connection + VIN-decode path; model,
+// hardware and firmware version are still honestly null — see
+// src-tauri/src/vehicle_detection/mod.rs for why.
 export interface VehicleIdentity {
   manufacturer: Manufacturer;
   model: string | null;
@@ -40,6 +42,21 @@ export interface VehicleIdentity {
   infotainmentGeneration: string | null;
   hardwareVersion: string | null;
   firmwareVersion: string | null;
+}
+
+// Rust enum ScanResult is serialized by serde as internally-tagged-ish
+// variants; with default serde(untagged-like) enum serialization these
+// arrive as { Identified: {...} } | { NotSupported: {...} } | { Failed: {...} }.
+export type ScanResult =
+  | { Identified: VehicleIdentity }
+  | { NotSupported: { manufacturer: string } }
+  | { Failed: { reason: string } };
+
+export interface BmwModelReferenceEntry {
+  modelName: string;
+  chassisCodes: string[];
+  notes: string;
+  infotainmentNote: string;
 }
 
 export type WorkflowStageId =

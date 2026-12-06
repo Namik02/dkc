@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
 import { WorkflowStepper } from "@/components/WorkflowStepper";
-import type { WorkflowStage } from "@/types";
+import type { BmwModelReferenceEntry, WorkflowStage } from "@/types";
 
 // The 7 stages from section 5 of the project brief. Only stage 1's
 // *display* exists right now — none of the backend calls behind any stage
@@ -52,6 +54,14 @@ const stages: WorkflowStage[] = [
 ];
 
 export function BmwPage() {
+  const [modelReference, setModelReference] = useState<BmwModelReferenceEntry[]>([]);
+
+  useEffect(() => {
+    invoke<BmwModelReferenceEntry[]>("bmw_model_reference")
+      .then(setModelReference)
+      .catch(() => setModelReference([]));
+  }, []);
+
   return (
     <>
       <PageHeader title="BMW" />
@@ -98,6 +108,41 @@ export function BmwPage() {
         <button className="btn btn-primary" disabled style={{ marginTop: 20 }}>
           Begin Workflow (requires vehicle connection)
         </button>
+      </div>
+
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Known model reference (informational only)</h3>
+        <p style={{ color: "var(--dk-text-secondary)", fontSize: 13 }}>
+          This is a deliberately small, hand-verified reference list — not an automatic
+          compatibility grant. Every BMW model not listed here is simply not catalogued yet; that
+          is not the same as "incompatible". A real compatibility check still requires confirming
+          the actual infotainment generation on your specific vehicle.
+        </p>
+        {modelReference.length === 0 && (
+          <p className="empty-state">Loading reference data…</p>
+        )}
+        {modelReference.map((entry) => (
+          <div
+            key={entry.modelName}
+            style={{ borderTop: "1px solid var(--dk-border)", paddingTop: 14, marginTop: 14 }}
+          >
+            <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
+              <strong>{entry.modelName}</strong>
+              <span style={{ color: "var(--dk-text-muted)", fontSize: 12 }}>
+                ({entry.chassisCodes.join(" / ")})
+              </span>
+            </div>
+            <p style={{ color: "var(--dk-text-secondary)", fontSize: 13, margin: "6px 0" }}>
+              {entry.notes}
+            </p>
+            <p style={{ color: "var(--dk-text-muted)", fontSize: 12.5, margin: 0 }}>
+              {entry.infotainmentNote}
+            </p>
+          </div>
+        ))}
+        <p style={{ color: "var(--dk-text-muted)", fontSize: 12, marginTop: 14 }}>
+          5 Series, X3, X5, 7 Series and other BMW models: not catalogued yet.
+        </p>
       </div>
     </>
   );

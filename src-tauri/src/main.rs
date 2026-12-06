@@ -14,6 +14,7 @@ mod db;
 mod installation;
 mod logging;
 mod ssh_manager;
+mod testing;
 mod tool_integration;
 mod update_manager;
 mod vehicle_detection;
@@ -64,6 +65,12 @@ fn main() {
             commands::workflow_reset,
             commands::esys_guard_restore,
             commands::esys_restore_guidance,
+            commands::set_testing_mode,
+            commands::set_testing_target_ip,
+            commands::testing_start_sim_vehicle,
+            commands::testing_stop_sim_vehicle,
+            commands::testing_sim_vehicle_status,
+            commands::enet_diagnostic_scan,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DyNamik");

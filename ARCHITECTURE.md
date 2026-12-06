@@ -42,6 +42,7 @@ manufacturers plug into the same module interfaces later.
 8. **Installation Manager** (`installation/`) — real as of Phase 6: the 7-stage `UNLOCK MGU STORE` state machine (modeled since Phase 1) now lives in `AppState` and is exposed over IPC (`workflow_current_stage`/`workflow_advance`/`workflow_mark_failed`/`workflow_reset`), driving the BMW page's stepper and gating each stage's panel for real — no stage can be reached before the one before it completes.
 9. **Logging and Diagnostics** (`logging/`) — implemented: structured logging via `tracing`, written to a per-session log file, redacting any path that looks like a private key.
 10. **Update Manager** (`update_manager/`) — placeholder, no implementation.
+11. **Testing Mode** (`testing/`) — added in Phase 8, outside the original 10-module list above: `testing::sim_vehicle` runs a real DoIP (ISO 13400-2) UDP responder plus a plain TCP listener in-process, standing in for a head unit so DyNamik's real Stage 1 detection and SSH reachability checks can be exercised without a car. A distinct `AppState::testing_mode` toggle (mutually exclusive with Simulation Mode) points `connection::bmw::detect_test_target` at it instead of the real adapter-gated broadcast path. See `docs/PROJECT_STATUS.md`'s Phase 8 section for what this does and does not prove.
 
 ## BMW compatibility matrix (implemented, data-driven)
 

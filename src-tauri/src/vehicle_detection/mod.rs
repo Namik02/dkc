@@ -53,19 +53,16 @@ pub mod bmw {
 
     pub struct BmwScanner;
 
-    impl VehicleScanner for BmwScanner {
-        fn manufacturer_name(&self) -> &'static str {
-            "BMW"
-        }
-
-        /// Real as of Phase 2 for the connection + VIN-decode portion;
-        /// still a documented placeholder for head unit hardware/firmware
-        /// version and exact model/chassis, which need the SSH-root
-        /// tool's `status` command (Phase 4) or more than a VIN alone can
-        /// tell us (see bmw_reference.rs's scope note).
-        fn scan(&self, simulation_mode: bool) -> ScanResult {
-            let connection = EnetConnection.detect(simulation_mode);
-
+    impl BmwScanner {
+        /// Turns an already-obtained `ConnectionStatus` into a
+        /// `ScanResult` — the VIN-decode/identity-assembly logic shared
+        /// by the real/simulated scan path (`scan` below, which gets its
+        /// `ConnectionStatus` from `EnetConnection::detect`) and Testing
+        /// Mode (which gets its `ConnectionStatus` from
+        /// `connection::bmw::detect_test_target` instead — see
+        /// `commands::bmw_scan_vehicle`). Pulled out as its own function
+        /// so Testing Mode doesn't duplicate this logic.
+        pub fn identity_from_connection(connection: crate::connection::ConnectionStatus) -> ScanResult {
             if connection.state != ConnectionState::Verified {
                 return ScanResult::Failed {
                     reason: format!("No verified BMW connection — {}", connection.detail),
@@ -104,6 +101,22 @@ pub mod bmw {
                 hardware_version: None,
                 firmware_version: None,
             })
+        }
+    }
+
+    impl VehicleScanner for BmwScanner {
+        fn manufacturer_name(&self) -> &'static str {
+            "BMW"
+        }
+
+        /// Real as of Phase 2 for the connection + VIN-decode portion;
+        /// still a documented placeholder for head unit hardware/firmware
+        /// version and exact model/chassis, which need the SSH-root
+        /// tool's `status` command (Phase 4) or more than a VIN alone can
+        /// tell us (see bmw_reference.rs's scope note).
+        fn scan(&self, simulation_mode: bool) -> ScanResult {
+            let connection = EnetConnection.detect(simulation_mode);
+            Self::identity_from_connection(connection)
         }
     }
 }

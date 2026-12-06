@@ -21,6 +21,12 @@ export function Sidebar() {
         <NavLink to="/scan" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
           Scan My Vehicle
         </NavLink>
+        <NavLink
+          to="/enet-diagnostic"
+          className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
+        >
+          ENET Cable Test
+        </NavLink>
       </nav>
 
       <nav className="nav-group">
@@ -59,6 +65,7 @@ export function Sidebar() {
       </nav>
 
       {settings.simulationMode && <div className="sim-badge">SIMULATION MODE</div>}
+      {settings.testingMode && <div className="sim-badge testing-badge">TESTING MODE</div>}
 
       <div style={{ padding: "12px 16px 0", color: "var(--dk-text-muted)", fontSize: 11 }}>
         DyNamik v{APP_VERSION}

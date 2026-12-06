@@ -4,10 +4,49 @@ Per section 12/13 of the project brief: this file is the single source of
 truth for what is implemented, partially implemented, or a placeholder.
 Nothing here should be taken as "working" beyond what's stated.
 This covers Phase 1 (Application foundation), Phase 2 (BMW vehicle
-connection), Phase 3 (E-Sys integration + backup) and Phase 4 (SSH Root
-wrapper + SSH Manager).
+connection), Phase 3 (E-Sys integration + backup), Phase 4 (SSH Root
+wrapper + SSH Manager) and Phase 5 (mgu-store installer wrapper).
 
-## Implemented in Phase 4 (new)
+## Implemented in Phase 5 (new)
+
+- **mgu-store installer detection** (`tool_integration::mgu_store::detect`)
+  — real filesystem check for either of the upstream project's two
+  documented shapes: `install.ps1` (PowerShell) or `mgu-install.js`
+  (Node.js), each with a real PATH lookup for a working interpreter
+  (`pwsh`/`powershell`, or `node`) — actually invoked, not assumed.
+- **Real preconditions** (`check_preconditions`, section 4.7 steps 1-4) —
+  confirmed `CompatibilityStatus::Compatible`, a provisioned SSH key for
+  the VIN (from the real `ssh_manager` store), and a live TCP
+  reachability check against the head unit, checked in that order. This
+  reuses `ssh_manager::validate_connectivity` rather than inventing a
+  second connectivity check — mgu-store's prerequisite is the same "a
+  route to the head unit's SSH" the SSH-root wrapper already needs.
+- **Real install execution** — on `Ready`, writes the already-imported
+  key out to a short-lived temp file (the installer takes a file path,
+  the OS credential store doesn't), runs the real subprocess with
+  exactly `first-install --identity <path> --host <ip> --port <port>
+  --no-restart-prompt` (flags from `docs/THIRD_PARTY_SOURCES.md`, no
+  invented ones), and deletes the temp key file via an RAII guard that
+  runs on every exit path, not just the success path. `--no-restart-prompt`
+  is necessary because DyNamik spawns the installer non-interactively —
+  the README's own documented limitation (manual restart needed for the
+  Store tile to appear on iDrive 8) still applies and is surfaced to the
+  user rather than silently assumed away.
+- Shared `ToolExecutionResult` type (moved to `tool_integration::mod`)
+  used by both the SSH-root and mgu-store wrappers, instead of two
+  near-identical structs.
+- Frontend: Settings gets an mgu-store installer path Browse/Detect
+  section; BMW page gets an Install MGU Store panel (its own
+  architecture confirmation, key-status display, head-unit address
+  input, a "Check readiness" step before Install is enabled, and the raw
+  installer output).
+- Verified: cargo check, cargo test (62/62 passing, 8 new — including a
+  real end-to-end test that runs an actual Node.js script as the
+  "installer" against a local TCP listener standing in for the head
+  unit, and confirms the temp identity file is deleted afterwards), tsc
+  --noEmit, vite build all succeed.
+
+## Implemented in Phase 4
 
 - **SSH-root tool detection** (`tool_integration::ssh_root::detect`) —
   real filesystem check for either of the upstream tool's two shapes: a
@@ -153,8 +192,7 @@ wrapper + SSH Manager).
 
 - **E-Sys backup/restore guidance inside E-Sys itself** — DyNamik can detect and launch E-Sys, and can verify the files the customer exports from it, but does not (and, without documented E-Sys automation, cannot safely) drive E-Sys's own UI to perform the export/restore. The customer still does that part manually, guided by `tool_integration::esys::BACKUP_GUIDANCE`/`RESTORE_GUIDANCE` text.
 - **SSH-root key generation itself** — DyNamik never generates SSH keys; it only imports the file the upstream tool generates during flash/enable into the OS credential store. There is no DyNamik-side keypair generation, and none is planned — inventing one would duplicate behaviour the upstream tool already owns.
-- **MGU Store installer wrapper** (`tool_integration::mgu_store`) — no subprocess invocation exists. Planned: Phase 5.
-- **Installation Manager execution** — the state machine's stage *definitions* exist and match section 5 exactly, but the stages are not yet wired together into one guided, automatic walk from Stage 1 through Stage 7 — each stage's real logic now exists (Stages 1-2 since Phase 2, Stage 3 since Phase 3, Stage 4 since Phase 4) and is independently callable from the BMW page, but the UI doesn't yet lock/unlock them as a single sequential flow. Planned: Phase 6.
+- **Installation Manager execution** — the state machine's stage *definitions* exist and match section 5 exactly, but the stages are not yet wired together into one guided, automatic walk from Stage 1 through Stage 7 — each stage's real logic now exists (Stages 1-2 since Phase 2, Stage 3 since Phase 3, Stage 4 since Phase 4, Stage 6 since Phase 5) and is independently callable from the BMW page, but the UI doesn't yet lock/unlock them as a single sequential flow, and Stage 5 (Restore coding, beyond its guard logic) still has no dedicated panel. Planned: Phase 6.
 - **Exact infotainment generation confirmation** is real as of Phase 4, but manual: DyNamik runs the SSH-root tool's `status` command and shows its raw output, and the user reads it themselves to pick the matching architecture, which is what actually drives `bmw_check_compatibility` now. DyNamik does not auto-parse `status`'s output, because the upstream README doesn't document a stable format to parse — auto-detecting this would mean guessing at an undocumented format, which section 10 rules out.
 - **Update Manager** — empty module, no logic.
 - **Central/remote database** — only the local schema exists; no sync layer.

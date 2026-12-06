@@ -53,6 +53,10 @@ fn main() {
             commands::ssh_key_status,
             commands::ssh_key_forget,
             commands::ssh_validate_connectivity,
+            commands::set_mgu_store_installer_path,
+            commands::mgu_store_detect,
+            commands::mgu_store_check_preconditions,
+            commands::mgu_store_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DyNamik");

@@ -8,7 +8,9 @@ use crate::connection::{self, ConnectionMethod, ConnectionStatus};
 use crate::core::AppState;
 use crate::ssh_manager::{self, KeyStatus, OsKeyringStore};
 use crate::tool_integration::esys::{self, EsysDetectionResult};
+use crate::tool_integration::mgu_store::{self, MguStoreDetectionResult, MguStorePrecondition};
 use crate::tool_integration::ssh_root::{self, SshRootDetectionResult, SshRootExecutionResult};
+use crate::tool_integration::ToolExecutionResult;
 use crate::vehicle_detection::{bmw::BmwScanner, bmw_reference, ScanResult, VehicleScanner};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -21,6 +23,7 @@ pub struct AppSettingsDto {
     pub simulation_mode: bool,
     pub esys_install_path: Option<String>,
     pub ssh_root_tool_path: Option<String>,
+    pub mgu_store_installer_path: Option<String>,
 }
 
 #[tauri::command]
@@ -29,6 +32,7 @@ pub fn get_app_settings(state: State<AppState>) -> AppSettingsDto {
         simulation_mode: state.is_simulation(),
         esys_install_path: state.esys_install_path.read().unwrap().clone(),
         ssh_root_tool_path: state.ssh_root_tool_path.read().unwrap().clone(),
+        mgu_store_installer_path: state.mgu_store_installer_path.read().unwrap().clone(),
     }
 }
 
@@ -224,4 +228,62 @@ pub fn ssh_key_forget(vin: String) -> Result<(), String> {
 pub fn ssh_validate_connectivity(target_ip: String, port: u16) -> Result<(), String> {
     ssh_manager::validate_connectivity(&target_ip, port, Duration::from_millis(1500))
         .map_err(|e| e.to_string())
+}
+
+// --- mgu-store (installer wrapper, section 4.7) ---
+
+#[tauri::command]
+pub fn set_mgu_store_installer_path(state: State<AppState>, path: Option<String>) {
+    *state.mgu_store_installer_path.write().unwrap() = path;
+}
+
+#[tauri::command]
+pub fn mgu_store_detect(state: State<AppState>) -> MguStoreDetectionResult {
+    let path = state.mgu_store_installer_path.read().unwrap().clone();
+    mgu_store::detect(path.as_deref())
+}
+
+/// Real as of Phase 5: confirmed compatibility, a provisioned SSH key
+/// for this VIN, and a live TCP reachability check against the head
+/// unit — checked in that order.
+#[tauri::command]
+pub fn mgu_store_check_preconditions(
+    vin: String,
+    compatibility_status: CompatibilityStatus,
+    head_unit_ip: String,
+    head_unit_port: u16,
+) -> MguStorePrecondition {
+    let key_status = ssh_manager::current_key_status(&OsKeyringStore, &vin);
+    mgu_store::check_preconditions(
+        &compatibility_status,
+        &key_status,
+        &head_unit_ip,
+        head_unit_port,
+    )
+}
+
+/// Runs the real mgu-store installer. Re-checks preconditions itself
+/// (not trusted from stale frontend state) before writing the stored key
+/// to a short-lived temp file and invoking the installer; the temp file
+/// is always deleted afterwards regardless of outcome.
+#[tauri::command]
+pub fn mgu_store_install(
+    state: State<AppState>,
+    vin: String,
+    compatibility_status: CompatibilityStatus,
+    head_unit_ip: String,
+    head_unit_port: u16,
+) -> Result<ToolExecutionResult, String> {
+    refuse_in_simulation(&state)?;
+    let path = state.mgu_store_installer_path.read().unwrap().clone();
+    let detected = mgu_store::detect(path.as_deref());
+    mgu_store::install(
+        &detected,
+        &OsKeyringStore,
+        &vin,
+        &compatibility_status,
+        &head_unit_ip,
+        head_unit_port,
+    )
+    .map_err(|e| e.to_string())
 }

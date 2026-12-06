@@ -115,14 +115,10 @@ pub enum SshRootDetectionResult {
     },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SshRootExecutionResult {
-    pub stdout: String,
-    pub stderr: String,
-    pub exit_code: Option<i32>,
-    pub success: bool,
-}
+/// Alias so existing callers/tests keep their SSH-root-flavoured name;
+/// the shape itself is shared with the mgu-store wrapper — see
+/// `tool_integration::ToolExecutionResult`.
+pub type SshRootExecutionResult = crate::tool_integration::ToolExecutionResult;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SshRootError {

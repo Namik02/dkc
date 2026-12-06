@@ -115,6 +115,7 @@ export interface AppSettings {
   simulationMode: boolean;
   esysInstallPath: string | null;
   sshRootToolPath: string | null;
+  mguStoreInstallerPath: string | null;
   theme: "dark"; // dark is the only supported theme in Phase 1
 }
 
@@ -150,6 +151,25 @@ export interface SshRootExecutionResult {
 // Matches src-tauri/src/ssh_manager/mod.rs KeyStatus. `fingerprint` is a
 // SHA-256 over the stored key file — never the key material itself.
 export type KeyStatus = "NotProvisioned" | { Provisioned: { fingerprint: string } };
+
+// Matches src-tauri/src/tool_integration/mod.rs ToolExecutionResult —
+// shared shape for both the SSH-root and mgu-store subprocess results.
+export type ToolExecutionResult = SshRootExecutionResult;
+
+// Matches src-tauri/src/tool_integration/mgu_store.rs.
+export type MguStoreToolKind = "PowerShellScript" | "NodeScript";
+
+export type MguStoreDetectionResult =
+  | "NotConfigured"
+  | { NotFound: { checkedPath: string } }
+  | { InterpreterNotFound: { toolPath: string; kind: MguStoreToolKind } }
+  | { Detected: { toolPath: string; kind: MguStoreToolKind; interpreter: string } };
+
+export type MguStorePrecondition =
+  | "SshRootNotVerified"
+  | "SshIdentityMissing"
+  | "HeadUnitUnreachable"
+  | "Ready";
 
 export interface InstallationLogEntry {
   timestamp: string;

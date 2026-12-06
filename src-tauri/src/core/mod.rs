@@ -7,6 +7,17 @@
 
 use std::sync::RwLock;
 
+/// The OS application-data root DyNamik writes logs, backups and other
+/// local state under. Minimal stand-in for a full `dirs`-crate
+/// dependency — revisit if more OS-path logic is needed later.
+pub fn app_data_dir() -> std::path::PathBuf {
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        std::path::PathBuf::from(appdata)
+    } else {
+        std::env::temp_dir()
+    }
+}
+
 pub struct AppState {
     pub simulation_mode: RwLock<bool>,
     pub esys_install_path: RwLock<Option<String>>,

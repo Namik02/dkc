@@ -1,10 +1,42 @@
+import { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import { useAppState } from "@/state/AppStateContext";
 import { PageHeader } from "@/components/PageHeader";
+import { Badge } from "@/components/Badge";
+import type { EsysDetectionResult } from "@/types";
 
 const APP_VERSION = "0.1.0-dev";
 
 export function SettingsPage() {
   const { settings, updateSettings } = useAppState();
+  const [esysResult, setEsysResult] = useState<EsysDetectionResult | null>(null);
+  const [detecting, setDetecting] = useState(false);
+
+  const pickEsysPath = async () => {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      title: "Select your E-Sys installation (E-Sys.exe)",
+    });
+    if (typeof picked === "string") {
+      updateSettings({ esysInstallPath: picked });
+    }
+  };
+
+  const detectEsys = async () => {
+    setDetecting(true);
+    try {
+      // Sync the configured path to the backend before asking it to
+      // detect — the backend is the source of truth for what it will
+      // actually try to launch later, not the Settings form alone.
+      await invoke("set_esys_install_path", { path: settings.esysInstallPath });
+      const result = await invoke<EsysDetectionResult>("esys_detect");
+      setEsysResult(result);
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   return (
     <>
@@ -32,16 +64,35 @@ export function SettingsPage() {
         <h3 style={{ marginTop: 0 }}>Tool locations</h3>
         <div className="form-row">
           <label>E-Sys installation path</label>
-          <input
-            type="text"
-            placeholder="Not set — E-Sys detection is not implemented yet"
-            value={settings.esysInstallPath ?? ""}
-            onChange={(e) => updateSettings({ esysInstallPath: e.target.value || null })}
-          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              type="text"
+              placeholder="Not set — browse to E-Sys.exe or its folder"
+              value={settings.esysInstallPath ?? ""}
+              onChange={(e) => updateSettings({ esysInstallPath: e.target.value || null })}
+              style={{ flex: 1 }}
+            />
+            <button className="btn btn-secondary" onClick={pickEsysPath} type="button">
+              Browse…
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={detectEsys}
+              disabled={detecting}
+              type="button"
+            >
+              {detecting ? "Checking…" : "Detect"}
+            </button>
+          </div>
         </div>
-        <p style={{ color: "var(--dk-text-muted)", fontSize: 12.5, margin: 0 }}>
-          This stores a path only — DyNamik does not yet validate that E-Sys exists there or
-          launch it. See docs/PROJECT_STATUS.md.
+
+        {esysResult && <EsysResultBadge result={esysResult} />}
+
+        <p style={{ color: "var(--dk-text-muted)", fontSize: 12.5, margin: "10px 0 0" }}>
+          Detection only checks that a file exists at this path (or a folder containing
+          <code style={{ fontFamily: "var(--dk-font-mono)" }}> E-Sys.exe</code>) — it does not
+          validate the installation's version or that it's a genuine, legitimately obtained
+          copy. DyNamik never bundles or redistributes E-Sys itself.
         </p>
       </div>
 
@@ -78,4 +129,16 @@ export function SettingsPage() {
       </div>
     </>
   );
+}
+
+function EsysResultBadge({ result }: { result: EsysDetectionResult }) {
+  if (result === "NotConfigured") {
+    return (
+      <Badge variant="muted">No path configured</Badge>
+    );
+  }
+  if ("Detected" in result) {
+    return <Badge variant="success">Found at {result.Detected.installPath}</Badge>;
+  }
+  return <Badge variant="warning">Not found at {result.NotFound.checkedPath}</Badge>;
 }

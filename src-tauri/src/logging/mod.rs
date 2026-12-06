@@ -28,18 +28,7 @@ pub fn redact(line: &str) -> String {
 }
 
 pub fn log_dir() -> std::path::PathBuf {
-    let base = dirs_next_app_data_dir();
-    base.join("DyNamik").join("logs")
-}
-
-// Minimal stand-in for a full `dirs`-crate dependency — Phase 1 keeps the
-// dependency list short. Revisit if more OS-path logic is needed later.
-fn dirs_next_app_data_dir() -> std::path::PathBuf {
-    if let Ok(appdata) = std::env::var("APPDATA") {
-        std::path::PathBuf::from(appdata)
-    } else {
-        std::env::temp_dir()
-    }
+    crate::core::app_data_dir().join("DyNamik").join("logs")
 }
 
 pub fn init() -> WorkerGuard {

@@ -77,11 +77,39 @@ export interface WorkflowStage {
   state: WorkflowStageState;
 }
 
+// Matches src-tauri/src/backup/mod.rs BackupArtefactKind — the exact
+// snake_case strings its #[serde(rename_all = "snake_case")] produces.
+export type BackupArtefactKind = "vehicle_order_fa" | "ecu_configuration_svt" | "coding_data_ncd_cafd";
+
+export const BACKUP_ARTEFACT_KINDS: { kind: BackupArtefactKind; label: string }[] = [
+  { kind: "vehicle_order_fa", label: "Vehicle Order (FA)" },
+  { kind: "ecu_configuration_svt", label: "ECU configuration (SVT)" },
+  { kind: "coding_data_ncd_cafd", label: "Coding data (NCD/CAFD)" },
+];
+
+// Real as of Phase 3 — file-level integrity only (presence, non-zero
+// size, checksum match between primary and protected copy), not a claim
+// about the BMW-data correctness of the file's contents.
 export interface BackupArtefactStatus {
-  name: string; // e.g. "Vehicle Order (FA)", "ECU configuration (SVT)", "Coding data (NCD/CAFD)"
+  kindName: string;
   present: boolean;
   verified: boolean;
+  sha256: string | null;
+  sizeBytes: number | null;
 }
+
+export interface BackupManifest {
+  vehicleVin: string;
+  directory: string;
+  artefacts: BackupArtefactStatus[];
+  hasUntouchedCopy: boolean;
+}
+
+// Matches src-tauri/src/tool_integration/esys.rs EsysDetectionResult.
+export type EsysDetectionResult =
+  | "NotConfigured"
+  | { NotFound: { checkedPath: string } }
+  | { Detected: { installPath: string } };
 
 export interface AppSettings {
   simulationMode: boolean;

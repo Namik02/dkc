@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities granted to the main DyNamik window. Deliberately minimal for Phase 1 — no shell execution is permitted yet; that is added explicitly, scoped to named binaries only, when the Tool Integration Manager (E-Sys / idrive7-8-ssh-root / mgu-store wrappers) is actually implemented in later phases.",
+  "description": "Capabilities granted to the main DyNamik window. No shell-execution capability is granted to the frontend — E-Sys is launched from a specific, named Rust command (tool_integration::esys::launch), not via a general shell-exec exposed to the webview. dialog:default lets the Settings/Backup UI open native file pickers for E-Sys path selection and backup artefact selection; it does not grant filesystem read/write beyond what the user explicitly picks through that dialog.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:default"]
 }

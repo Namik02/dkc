@@ -17,6 +17,11 @@ const defaultSettings: AppSettings = {
 interface AppStateValue {
   settings: AppSettings;
   updateSettings: (patch: Partial<AppSettings>) => void;
+  /** VIN from the most recent successful scan, in-memory only (not
+   * persisted) — used to key the Backup panel to a vehicle without
+   * requiring a standing "current vehicle" concept yet. */
+  lastScannedVin: string | null;
+  setLastScannedVin: (vin: string | null) => void;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -33,6 +38,7 @@ function loadSettings(): AppSettings {
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  const [lastScannedVin, setLastScannedVin] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
@@ -43,7 +49,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AppStateContext.Provider value={{ settings, updateSettings }}>
+    <AppStateContext.Provider
+      value={{ settings, updateSettings, lastScannedVin, setLastScannedVin }}
+    >
       {children}
     </AppStateContext.Provider>
   );

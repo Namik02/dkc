@@ -26,6 +26,7 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             commands::get_app_settings,
@@ -34,6 +35,12 @@ fn main() {
             commands::bmw_detect_connection,
             commands::bmw_scan_vehicle,
             commands::bmw_model_reference,
+            commands::set_esys_install_path,
+            commands::esys_detect,
+            commands::esys_launch,
+            commands::backup_register_artefact,
+            commands::backup_get_manifest,
+            commands::backup_get_summary,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DyNamik");

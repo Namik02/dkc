@@ -8,7 +8,7 @@ import type { ScanResult } from "@/types";
 type UiState = "idle" | "scanning" | "done" | "error";
 
 export function ScanVehicle() {
-  const { settings } = useAppState();
+  const { settings, setLastScannedVin } = useAppState();
   const [uiState, setUiState] = useState<UiState>("idle");
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +23,9 @@ export function ScanVehicle() {
       const scanResult = await invoke<ScanResult>("bmw_scan_vehicle");
       setResult(scanResult);
       setUiState("done");
+      if ("Identified" in scanResult && scanResult.Identified.vin) {
+        setLastScannedVin(scanResult.Identified.vin);
+      }
     } catch (e) {
       setError(String(e));
       setUiState("error");

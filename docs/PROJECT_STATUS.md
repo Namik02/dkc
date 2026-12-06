@@ -3,10 +3,42 @@
 Per section 12/13 of the project brief: this file is the single source of
 truth for what is implemented, partially implemented, or a placeholder.
 Nothing here should be taken as "working" beyond what's stated.
-This covers Phase 1 (Application foundation) and Phase 2 (BMW vehicle
-connection).
+This covers Phase 1 (Application foundation), Phase 2 (BMW vehicle
+connection) and Phase 3 (E-Sys integration + backup).
 
-## Implemented in Phase 2 (new)
+## Implemented in Phase 3 (new)
+
+- **E-Sys detection and launch** (`tool_integration::esys`) — real
+  filesystem check for a configured path (file or a folder containing
+  `E-Sys.exe`), and a real process launch via `std::process::Command`
+  when found — exactly like double-clicking it, no automation of its UI,
+  no undocumented API calls. Settings now has a working "Browse…"
+  (native file picker) and "Detect" button wired to this.
+- **Backup Manager** (`backup/`) — real, not simulated. Since E-Sys's own
+  export file formats aren't publicly documented, DyNamik does not parse
+  or validate their *contents*; instead it manages a dedicated per-VIN
+  backup directory, copies in whatever file the customer exported for
+  each of the three required artefacts (FA, SVT, NCD/CAFD), keeps an
+  independent second copy marked read-only, and verifies file-level
+  integrity (non-empty, SHA-256 matches between the primary and
+  protected copy). "Verified" means that — file integrity — not
+  "confirmed correct BMW coding data"; the UI and code comments say so
+  explicitly so this isn't later mistaken for more than it is. Refuses to
+  silently overwrite an existing backup for the same artefact. A new
+  Backup panel on the BMW page (gated on having scanned a vehicle first,
+  so it's keyed to a real VIN) lets the customer pick each exported file
+  via a native dialog and shows live verification status plus an
+  overall-readiness summary.
+- **Restoration guard** (`tool_integration::esys::guard_restore`) — real
+  gating logic for Stage 5: refuses unless the backup is verified, the
+  backup's VIN matches the currently connected vehicle's VIN, and the
+  user has explicitly confirmed. This is enforced in code, not just
+  suggested by the UI, matching the pattern already used for
+  `ssh_root::SshRootSession::guard_flash`.
+- Verified: cargo check, cargo test (40/40 passing, 13 new), tsc
+  --noEmit, vite build all succeed.
+
+## Implemented in Phase 2
 
 - **ENET/DoIP connection detection** (`connection::bmw::EnetConnection`) —
   real, not simulated: enumerates actual network adapters (via `if-addrs`)
@@ -54,7 +86,7 @@ connection).
 - Dashboard layout: branding, "Scan My Vehicle" button, recently-connected list (empty state), connection status indicator, available-modifications list, installation history (empty state), app version, notifications area.
 - BMW manufacturer page listing the "Unlock MGU Store" module with its description and the 7-stage `UNLOCK MGU STORE` workflow UI (Vehicle identification → Preparation → Backup → SSH Root → Restore coding → Install MGU Store → Completion), rendered as a stepper. **Every stage beyond stage display is a placeholder** — see below.
 - Audi, Mercedes-Benz, Volkswagen manufacturer pages as "coming soon" placeholders.
-- Settings page: Application, Theme, Connection (incl. Simulation Mode toggle), Tool Locations (E-Sys path picker — stores a path, does not validate it yet), Installation Preferences, Diagnostic Logs (reads real log file), Update Architecture (placeholder), About DyNamik, Licence Information (links to `docs/THIRD_PARTY_NOTICES.md` content).
+- Settings page: Application, Theme, Connection (incl. Simulation Mode toggle), Tool Locations (E-Sys path picker — real detection as of Phase 3, see below), Installation Preferences, Diagnostic Logs (reads real log file), Update Architecture (placeholder), About DyNamik, Licence Information (links to `docs/THIRD_PARTY_NOTICES.md` content).
 - Rust backend module skeleton for all 10 core modules listed in section 6, with real (not stubbed) public interfaces/traits even where the implementation behind them is a placeholder.
 - BMW compatibility matrix (`compatibility::bmw`) — **implemented**, data-driven from the upstream `idrive7-8-ssh-root` README's documented `--arch` values (`id7`, `id8-bdc3`, `id8-bcp`). Anything that doesn't match resolves to `NotVerified`.
 - Local SQLite database schema for vehicle records, modification records and installation records (section 7), with migrations. No UI reads/writes real rows yet beyond what Settings/logging need.
@@ -65,8 +97,7 @@ connection).
 
 ## Explicitly NOT implemented yet (placeholders only — do not treat as working)
 
-- **E-Sys integration** (Tool Integration Manager → `tool_integration::esys`) — detection of an installed E-Sys is stubbed to always return "not detected"; no launch, backup-monitoring or restoration-guidance logic exists yet. Planned: Phase 3.
-- **Backup validation** (Backup Manager) — the required-artefact list (FA, SVT, NCD/CAFD) is modeled in code as data, but there is no logic yet that creates, reads or validates real files. Planned: Phase 3.
+- **E-Sys backup/restore guidance inside E-Sys itself** — DyNamik can detect and launch E-Sys, and can verify the files the customer exports from it, but does not (and, without documented E-Sys automation, cannot safely) drive E-Sys's own UI to perform the export/restore. The customer still does that part manually, guided by `tool_integration::esys::BACKUP_GUIDANCE`/`RESTORE_GUIDANCE` text.
 - **SSH-root wrapper** (`tool_integration::ssh_root`) — no subprocess invocation of the upstream tool exists. The "Flash + Enable" UI button in the workflow is present but disabled, with a tooltip explaining why. Planned: Phase 4.
 - **SSH key management** (SSH Manager) — no key generation, OS-credential-store integration, or connectivity validation exists yet. Planned: Phase 4.
 - **MGU Store installer wrapper** (`tool_integration::mgu_store`) — no subprocess invocation exists. Planned: Phase 5.

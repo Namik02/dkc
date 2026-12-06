@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
 import { WorkflowStepper } from "@/components/WorkflowStepper";
+import { BackupPanel } from "@/components/BackupPanel";
+import { useAppState } from "@/state/AppStateContext";
 import type { BmwModelReferenceEntry, WorkflowStage } from "@/types";
 
 // The 7 stages from section 5 of the project brief. Only stage 1's
@@ -55,6 +57,7 @@ const stages: WorkflowStage[] = [
 
 export function BmwPage() {
   const [modelReference, setModelReference] = useState<BmwModelReferenceEntry[]>([]);
+  const { lastScannedVin } = useAppState();
 
   useEffect(() => {
     invoke<BmwModelReferenceEntry[]>("bmw_model_reference")
@@ -109,6 +112,17 @@ export function BmwPage() {
           Begin Workflow (requires vehicle connection)
         </button>
       </div>
+
+      {lastScannedVin ? (
+        <BackupPanel vin={lastScannedVin} />
+      ) : (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Backup</h3>
+          <p className="empty-state">
+            Scan your vehicle first (Scan My Vehicle) — the backup folder is keyed to its VIN.
+          </p>
+        </div>
+      )}
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Known model reference (informational only)</h3>

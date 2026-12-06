@@ -41,6 +41,18 @@ fn main() {
             commands::backup_register_artefact,
             commands::backup_get_manifest,
             commands::backup_get_summary,
+            commands::set_ssh_root_tool_path,
+            commands::ssh_root_detect,
+            commands::ssh_root_status,
+            commands::ssh_root_enable,
+            commands::ssh_root_persist,
+            commands::ssh_root_close,
+            commands::ssh_root_disable,
+            commands::ssh_root_flash,
+            commands::ssh_key_import,
+            commands::ssh_key_status,
+            commands::ssh_key_forget,
+            commands::ssh_validate_connectivity,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DyNamik");

@@ -11,6 +11,7 @@ const STORAGE_KEY = "dynamik.settings.v1";
 const defaultSettings: AppSettings = {
   simulationMode: true, // ships ON by default — never default to a real-vehicle-capable state
   esysInstallPath: null,
+  sshRootToolPath: null,
   theme: "dark",
 };
 

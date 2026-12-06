@@ -8,7 +8,7 @@ unresolved until that review happens.**
 
 | Project | Repository | License | Integration method | Redistributed? | Attribution required? | Status |
 |---|---|---|---|---|---|---|
-| idrive7-8-ssh-root | github.com/cauliflowermossgrape/idrive7-8-ssh-root | The Unlicense | Not yet integrated — Phase 4 | TBD — not decided whether bundled or fetched at install time | No (public domain), but DyNamik will credit it anyway in About/Licences | Not started |
+| idrive7-8-ssh-root | github.com/cauliflowermossgrape/idrive7-8-ssh-root | The Unlicense | Integrated as of Phase 4 — real detection + subprocess execution, see `tool_integration::ssh_root` | TBD — not decided whether bundled or fetched at install time; current detection assumes a separately-obtained copy | No (public domain), but DyNamik will credit it anyway in About/Licences | Not started |
 | mgu-store | github.com/robertnisipeanu/mgu-store | GPL-3.0-or-later | Not yet integrated — Phase 5; planned as "invoke upstream installer as separate component" per section 4.7 | TBD — bundling vs. fetch-at-install-time is undecided and changes the GPL analysis | Yes — copyright/license notices, source availability for any distributed copy | Not started |
 | E-Sys | N/A — proprietary, not on GitHub | Proprietary, BMW-associated | Detect existing install + launch only; never bundled | No | N/A | Detection not started |
 | Audi candidate sources (mib2q-carplay, mib2q-carplay-rgi, M.I.B.) | see `docs/THIRD_PARTY_SOURCES.md` §Audi | Unreviewed | Not integrated | No | Unknown | Research-only reference |

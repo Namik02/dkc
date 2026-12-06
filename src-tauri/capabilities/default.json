@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities granted to the main DyNamik window. Deliberately minimal for Phase 1 — no shell execution is permitted yet; that is added explicitly, scoped to named binaries only, when the Tool Integration Manager (E-Sys / idrive7-8-ssh-root / mgu-store wrappers) is actually implemented in later phases.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

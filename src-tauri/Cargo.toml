@@ -1,0 +1,34 @@
+[package]
+name = "dynamik"
+version = "0.1.0"
+description = "DyNamik — automotive infotainment coding and modification platform"
+authors = ["DyNamik"]
+edition = "2021"
+rust-version = "1.75"
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.1", features = [] }
+tauri-plugin-shell = "2.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.31", features = ["bundled"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "time"] }
+tracing-appender = "0.2"
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "1"
+
+[features]
+# Disables the devtools shortcut in release builds — kept explicit rather
+# than relying on Tauri's default so a reviewer can see it was a choice.
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

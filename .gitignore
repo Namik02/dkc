@@ -1,0 +1,32 @@
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/Cargo.lock.bak
+src-tauri/gen/
+
+# App data (never commit real vehicle data, keys, or logs)
+data/enrollments/
+data/backups/
+*.log
+*.pem
+*.ppk
+id_rsa
+id_rsa.pub
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*

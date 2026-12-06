@@ -6,6 +6,7 @@
 //! vehicle-facing operation is allowed to run.
 
 use crate::installation::WorkflowSession;
+use crate::testing::sim_vehicle::SimVehicleHandle;
 use crate::tool_integration::ssh_root::SshRootSession;
 use std::sync::{Mutex, RwLock};
 
@@ -33,6 +34,16 @@ pub struct AppState {
     /// 5 / section 6 module 8). Reset explicitly on a new vehicle scan or
     /// after a failure — never silently restarted mid-flow.
     pub workflow_session: Mutex<WorkflowSession>,
+    /// Testing Mode (Phase 8) — distinct from `simulation_mode` above.
+    /// See `testing` module docs. Mutually exclusive with
+    /// `simulation_mode` in the UI; enforced in `commands::set_testing_mode`
+    /// / `commands::set_simulation_mode`, not here, so this struct stays a
+    /// plain state container.
+    pub testing_mode: RwLock<bool>,
+    pub testing_target_ip: RwLock<Option<String>>,
+    /// The running simulated vehicle, if Testing Mode's simulator has
+    /// been started. `None` when stopped or never started.
+    pub sim_vehicle: Mutex<Option<SimVehicleHandle>>,
 }
 
 impl AppState {
@@ -48,11 +59,35 @@ impl AppState {
             mgu_store_installer_path: RwLock::new(None),
             ssh_root_session: Mutex::new(SshRootSession::default()),
             workflow_session: Mutex::new(WorkflowSession::default()),
+            testing_mode: RwLock::new(false),
+            testing_target_ip: RwLock::new(None),
+            sim_vehicle: Mutex::new(None),
         }
     }
 
     pub fn is_simulation(&self) -> bool {
         *self.simulation_mode.read().expect("state lock poisoned")
+    }
+
+    pub fn is_testing_mode(&self) -> bool {
+        *self.testing_mode.read().expect("state lock poisoned")
+    }
+
+    /// The host Testing Mode's real detection calls should target, when
+    /// Testing Mode is on. Defaults to "127.0.0.1" (the simulated
+    /// vehicle's own default bind address) rather than requiring the
+    /// user to type that in before Testing Mode does anything useful.
+    pub fn testing_target(&self) -> Option<String> {
+        if !self.is_testing_mode() {
+            return None;
+        }
+        Some(
+            self.testing_target_ip
+                .read()
+                .expect("state lock poisoned")
+                .clone()
+                .unwrap_or_else(|| "127.0.0.1".to_string()),
+        )
     }
 }
 

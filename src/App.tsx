@@ -3,6 +3,7 @@ import { AppStateProvider } from "@/state/AppStateContext";
 import { Sidebar } from "@/components/Sidebar";
 import { Dashboard } from "@/pages/Dashboard";
 import { ScanVehicle } from "@/pages/ScanVehicle";
+import { EnetDiagnosticPage } from "@/pages/EnetDiagnostic";
 import { BmwPage } from "@/pages/manufacturers/Bmw";
 import { ComingSoonPage } from "@/pages/manufacturers/ComingSoon";
 import { SettingsPage } from "@/pages/Settings";
@@ -17,6 +18,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/scan" element={<ScanVehicle />} />
+              <Route path="/enet-diagnostic" element={<EnetDiagnosticPage />} />
               <Route path="/manufacturers/bmw" element={<BmwPage />} />
               <Route
                 path="/manufacturers/audi"

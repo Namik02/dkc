@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useAppState } from "@/state/AppStateContext";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
-import type { EsysDetectionResult, MguStoreDetectionResult, SshRootDetectionResult } from "@/types";
+import type {
+  EsysDetectionResult,
+  MguStoreDetectionResult,
+  SshRootDetectionResult,
+  SimVehicleStatus,
+} from "@/types";
 
 const APP_VERSION = "0.1.0-dev";
 
@@ -16,6 +21,38 @@ export function SettingsPage() {
   const [detectingSshRoot, setDetectingSshRoot] = useState(false);
   const [mguStoreResult, setMguStoreResult] = useState<MguStoreDetectionResult | null>(null);
   const [detectingMguStore, setDetectingMguStore] = useState(false);
+  const [simVehicle, setSimVehicle] = useState<SimVehicleStatus | null>(null);
+  const [simVehicleBusy, setSimVehicleBusy] = useState(false);
+  const [simVehicleVin, setSimVehicleVin] = useState("SIMDYNAMIK0000001");
+  const [simVehicleSshPort, setSimVehicleSshPort] = useState(22);
+
+  useEffect(() => {
+    invoke<SimVehicleStatus>("testing_sim_vehicle_status").then(setSimVehicle);
+  }, []);
+
+  const startSimVehicle = async () => {
+    setSimVehicleBusy(true);
+    try {
+      const status = await invoke<SimVehicleStatus>("testing_start_sim_vehicle", {
+        vin: simVehicleVin,
+        sshPort: simVehicleSshPort,
+      });
+      setSimVehicle(status);
+    } catch (e) {
+      setSimVehicle({ running: false, config: null, doipPort: null, error: String(e) });
+    } finally {
+      setSimVehicleBusy(false);
+    }
+  };
+
+  const stopSimVehicle = async () => {
+    setSimVehicleBusy(true);
+    try {
+      setSimVehicle(await invoke<SimVehicleStatus>("testing_stop_sim_vehicle"));
+    } finally {
+      setSimVehicleBusy(false);
+    }
+  };
 
   const pickEsysPath = async () => {
     const picked = await open({
@@ -103,9 +140,112 @@ export function SettingsPage() {
           <input
             type="checkbox"
             checked={settings.simulationMode}
-            onChange={(e) => updateSettings({ simulationMode: e.target.checked })}
+            onChange={(e) =>
+              updateSettings({
+                simulationMode: e.target.checked,
+                // Mutually exclusive with Testing Mode — see that
+                // toggle's own description.
+                testingMode: e.target.checked ? false : settings.testingMode,
+              })
+            }
           />
         </div>
+        <div className="toggle-row">
+          <div className="toggle-row-text">
+            <strong>Testing Mode</strong>
+            <span>
+              Different from Simulation Mode: this keeps DyNamik's <em>real</em> detection code
+              running, but points it at a local simulated vehicle (below) instead of requiring a
+              real ENET cable and BMW. Does not make the real ssh-root/mgu-store tools succeed —
+              only DyNamik's own detection/precondition/workflow logic is genuinely exercised this
+              way. Mutually exclusive with Simulation Mode.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.testingMode}
+            onChange={(e) =>
+              updateSettings({
+                testingMode: e.target.checked,
+                simulationMode: e.target.checked ? false : settings.simulationMode,
+              })
+            }
+          />
+        </div>
+        {settings.testingMode && (
+          <div className="form-row">
+            <label>Testing Mode target address</label>
+            <input
+              type="text"
+              placeholder="127.0.0.1 (the simulated vehicle's default)"
+              value={settings.testingTargetIp ?? ""}
+              onChange={(e) => updateSettings({ testingTargetIp: e.target.value || null })}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Simulated vehicle</h3>
+        <p style={{ color: "var(--dk-text-secondary)", fontSize: 13 }}>
+          Runs locally inside DyNamik itself: a real DoIP (ISO 13400-2) responder plus a plain TCP
+          listener standing in for a head unit's SSH port — enough for Testing Mode's real
+          detection and connectivity checks to succeed against something. It is <strong>not</strong>{" "}
+          a BMW head unit and will not make the real ssh-root/mgu-store tools' own commands
+          succeed, since their actual internals aren't public. See <code>docs/PROJECT_STATUS.md</code>{" "}
+          for exactly what this does and doesn't prove.
+        </p>
+        <div className="form-row">
+          <label>Simulated VIN (must be 17 characters)</label>
+          <input
+            type="text"
+            value={simVehicleVin}
+            maxLength={17}
+            disabled={!!simVehicle?.running}
+            onChange={(e) => setSimVehicleVin(e.target.value.toUpperCase())}
+          />
+        </div>
+        <div className="form-row">
+          <label>Simulated SSH port</label>
+          <input
+            type="number"
+            value={simVehicleSshPort}
+            disabled={!!simVehicle?.running}
+            onChange={(e) => setSimVehicleSshPort(Number(e.target.value))}
+          />
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {simVehicle?.running ? (
+            <button
+              className="btn btn-secondary"
+              onClick={stopSimVehicle}
+              disabled={simVehicleBusy}
+              type="button"
+            >
+              Stop simulated vehicle
+            </button>
+          ) : (
+            <button
+              className="btn btn-primary"
+              onClick={startSimVehicle}
+              disabled={simVehicleBusy}
+              type="button"
+            >
+              Start simulated vehicle
+            </button>
+          )}
+          {simVehicle?.running ? (
+            <Badge variant="success">
+              Running — VIN {simVehicle.config?.vin}, DoIP port {simVehicle.doipPort}, SSH port{" "}
+              {simVehicle.config?.sshPort}
+            </Badge>
+          ) : (
+            <Badge variant="muted">Not running</Badge>
+          )}
+        </div>
+        {simVehicle?.error && (
+          <p style={{ color: "var(--dk-danger, #e05555)", fontSize: 13 }}>{simVehicle.error}</p>
+        )}
       </div>
 
       <div className="card">

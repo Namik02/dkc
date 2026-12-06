@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import type { AppSettings } from "@/types";
 
 // PLACEHOLDER persistence: Phase 1 keeps settings in localStorage only.
@@ -10,6 +11,8 @@ const STORAGE_KEY = "dynamik.settings.v1";
 
 const defaultSettings: AppSettings = {
   simulationMode: true, // ships ON by default — never default to a real-vehicle-capable state
+  testingMode: false,
+  testingTargetIp: null,
   esysInstallPath: null,
   sshRootToolPath: null,
   mguStoreInstallerPath: null,
@@ -46,8 +49,37 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   }, [settings]);
 
+  // The backend's AppState (Rust) is a *separate* copy of
+  // simulationMode/testingMode from the one persisted here in
+  // localStorage, and it always starts fresh (simulation mode on,
+  // testing mode off) on every app launch — see core::AppState::new.
+  // Every command that behaves differently in Simulation/Testing Mode
+  // reads the backend's copy, not this one, so it has to be pushed
+  // across on every app start, not just when the user flips a toggle.
+  useEffect(() => {
+    invoke("set_simulation_mode", { enabled: settings.simulationMode }).catch(() => {});
+    if (settings.testingMode) {
+      invoke("set_testing_target_ip", { ip: settings.testingTargetIp }).catch(() => {});
+      invoke("set_testing_mode", { enabled: true }).catch(() => {});
+    }
+    // Intentionally once on mount only — per-toggle changes are synced
+    // by updateSettings below instead of by watching `settings` here,
+    // so a page re-render doesn't re-send these on every patch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const updateSettings = (patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
+
+    if ("simulationMode" in patch) {
+      invoke("set_simulation_mode", { enabled: patch.simulationMode }).catch(() => {});
+    }
+    if ("testingMode" in patch) {
+      invoke("set_testing_mode", { enabled: patch.testingMode }).catch(() => {});
+    }
+    if ("testingTargetIp" in patch) {
+      invoke("set_testing_target_ip", { ip: patch.testingTargetIp }).catch(() => {});
+    }
   };
 
   return (

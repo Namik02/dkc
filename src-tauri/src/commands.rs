@@ -22,6 +22,8 @@ use tauri::State;
 #[serde(rename_all = "camelCase")]
 pub struct AppSettingsDto {
     pub simulation_mode: bool,
+    pub testing_mode: bool,
+    pub testing_target_ip: Option<String>,
     pub esys_install_path: Option<String>,
     pub ssh_root_tool_path: Option<String>,
     pub mgu_store_installer_path: Option<String>,
@@ -31,6 +33,8 @@ pub struct AppSettingsDto {
 pub fn get_app_settings(state: State<AppState>) -> AppSettingsDto {
     AppSettingsDto {
         simulation_mode: state.is_simulation(),
+        testing_mode: state.is_testing_mode(),
+        testing_target_ip: state.testing_target_ip.read().unwrap().clone(),
         esys_install_path: state.esys_install_path.read().unwrap().clone(),
         ssh_root_tool_path: state.ssh_root_tool_path.read().unwrap().clone(),
         mgu_store_installer_path: state.mgu_store_installer_path.read().unwrap().clone(),
@@ -40,7 +44,30 @@ pub fn get_app_settings(state: State<AppState>) -> AppSettingsDto {
 #[tauri::command]
 pub fn set_simulation_mode(state: State<AppState>, enabled: bool) {
     *state.simulation_mode.write().unwrap() = enabled;
+    if enabled {
+        // Mutually exclusive with Testing Mode (see `testing` module
+        // docs) — Simulation Mode's canned data would just mask whatever
+        // Testing Mode is trying to exercise for real.
+        *state.testing_mode.write().unwrap() = false;
+    }
     tracing::info!(enabled, "simulation mode changed");
+}
+
+/// Testing Mode (Phase 8) — see `testing` module docs. Turning this on
+/// turns Simulation Mode off, for the same reason the reverse holds in
+/// `set_simulation_mode`.
+#[tauri::command]
+pub fn set_testing_mode(state: State<AppState>, enabled: bool) {
+    *state.testing_mode.write().unwrap() = enabled;
+    if enabled {
+        *state.simulation_mode.write().unwrap() = false;
+    }
+    tracing::info!(enabled, "testing mode changed");
+}
+
+#[tauri::command]
+pub fn set_testing_target_ip(state: State<AppState>, ip: Option<String>) {
+    *state.testing_target_ip.write().unwrap() = ip;
 }
 
 #[tauri::command]
@@ -56,12 +83,27 @@ pub fn bmw_check_compatibility(
 
 #[tauri::command]
 pub fn bmw_detect_connection(state: State<AppState>) -> ConnectionStatus {
+    if let Some(target) = state.testing_target() {
+        return connection::bmw::detect_test_target(
+            &target,
+            connection::doip::DOIP_PORT,
+            Duration::from_millis(1500),
+        );
+    }
     let detector = connection::bmw::EnetConnection;
     detector.detect(state.is_simulation())
 }
 
 #[tauri::command]
 pub fn bmw_scan_vehicle(state: State<AppState>) -> ScanResult {
+    if let Some(target) = state.testing_target() {
+        let status = connection::bmw::detect_test_target(
+            &target,
+            connection::doip::DOIP_PORT,
+            Duration::from_millis(1500),
+        );
+        return BmwScanner::identity_from_connection(status);
+    }
     let scanner = BmwScanner;
     scanner.scan(state.is_simulation())
 }
@@ -361,4 +403,113 @@ pub fn esys_guard_restore(
 ) -> Result<(), String> {
     esys::guard_restore(backup_verified, &backup_vin, &connected_vin, user_confirmed)
         .map_err(|e| e.to_string())
+}
+
+// --- Testing Mode: simulated vehicle (Phase 8) ---
+//
+// See `testing` module docs for what Testing Mode is and, importantly,
+// is not. These commands start/stop/query DyNamik's own local simulated
+// vehicle; they do not touch `simulation_mode` or the real
+// ssh_root/mgu_store subprocess-invocation commands at all.
+
+#[tauri::command]
+pub fn testing_start_sim_vehicle(
+    state: State<AppState>,
+    vin: Option<String>,
+    ssh_port: Option<u16>,
+    doip_port: Option<u16>,
+) -> Result<crate::testing::sim_vehicle::SimVehicleStatus, String> {
+    let mut slot = state.sim_vehicle.lock().unwrap();
+    if slot.is_some() {
+        return Err("The simulated vehicle is already running — stop it first.".to_string());
+    }
+
+    let mut config = crate::testing::sim_vehicle::SimVehicleConfig::default();
+    if let Some(vin) = vin {
+        config.vin = vin;
+    }
+    if let Some(ssh_port) = ssh_port {
+        config.ssh_port = ssh_port;
+    }
+    if let Some(doip_port) = doip_port {
+        config.doip_port = doip_port;
+    }
+
+    let handle = crate::testing::sim_vehicle::start(config).map_err(|e| e.to_string())?;
+    let status = handle.status();
+    *slot = Some(handle);
+    tracing::info!("Testing Mode simulated vehicle started");
+    Ok(status)
+}
+
+#[tauri::command]
+pub fn testing_stop_sim_vehicle(
+    state: State<AppState>,
+) -> crate::testing::sim_vehicle::SimVehicleStatus {
+    let mut slot = state.sim_vehicle.lock().unwrap();
+    if let Some(handle) = slot.take() {
+        handle.stop();
+        tracing::info!("Testing Mode simulated vehicle stopped");
+    }
+    crate::testing::sim_vehicle::not_running_status()
+}
+
+#[tauri::command]
+pub fn testing_sim_vehicle_status(
+    state: State<AppState>,
+) -> crate::testing::sim_vehicle::SimVehicleStatus {
+    let slot = state.sim_vehicle.lock().unwrap();
+    match slot.as_ref() {
+        Some(handle) => handle.status(),
+        None => crate::testing::sim_vehicle::not_running_status(),
+    }
+}
+
+// --- Manual ENET cable diagnostic (Phase 8) ---
+//
+// For testing against a real BMW with a real ENET cable — unlike every
+// other command in this file, this one deliberately ignores both
+// Simulation Mode and Testing Mode and always runs the real adapter
+// enumeration + DoIP broadcast, with much more verbose output than
+// `bmw_detect_connection` returns, so the user can see exactly what
+// happened when they plug the cable into their actual car.
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnetDiagnosticResult {
+    /// Every network adapter found carrying a 169.254.x.x link-local
+    /// address — not just the first one `bmw_detect_connection` would
+    /// use, so a stray unrelated link-local adapter doesn't silently
+    /// hide the real ENET one.
+    pub link_local_adapters: Vec<String>,
+    pub doip_request_sent: bool,
+    /// Every well-formed Vehicle Announcement received within the
+    /// timeout — normally zero or one, but shown as a list rather than
+    /// just the first so a second/unexpected response is visible rather
+    /// than silently discarded.
+    pub announcements_received: Vec<connection::doip::VehicleAnnouncement>,
+    pub error: Option<String>,
+}
+
+#[tauri::command]
+pub fn enet_diagnostic_scan() -> EnetDiagnosticResult {
+    let link_local_adapters = connection::find_link_local_adapters();
+    // A longer timeout than production's 1.5s: this is a deliberate,
+    // user-initiated diagnostic action (not part of an automatic scan
+    // flow), so it's worth giving real automotive network hardware more
+    // time to respond.
+    match connection::doip::discover_vehicles("0.0.0.0", Duration::from_millis(3000)) {
+        Ok(announcements) => EnetDiagnosticResult {
+            link_local_adapters,
+            doip_request_sent: true,
+            announcements_received: announcements,
+            error: None,
+        },
+        Err(e) => EnetDiagnosticResult {
+            link_local_adapters,
+            doip_request_sent: false,
+            announcements_received: Vec::new(),
+            error: Some(e.to_string()),
+        },
+    }
 }

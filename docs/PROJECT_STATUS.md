@@ -6,7 +6,69 @@ Nothing here should be taken as "working" beyond what's stated.
 This covers Phase 1 (Application foundation), Phase 2 (BMW vehicle
 connection), Phase 3 (E-Sys integration + backup), Phase 4 (SSH Root
 wrapper + SSH Manager), Phase 5 (mgu-store installer wrapper), Phase 6
-(complete workflow integration) and Phase 7 (commercial packaging).
+(complete workflow integration) and Phase 7 (commercial packaging) — the
+7 phases of the original project brief — plus Phase 8 (Testing Mode),
+added afterward at the user's request and outside that original 7-phase
+scope.
+
+## Implemented in Phase 8 (new)
+
+There is no publicly available, downloadable "iDrive 7/8 simulator."
+This was researched directly (web search, the two upstream repos'
+READMEs, their issues) before writing any code, per the project's
+standing research-before-integration rule. `idrive7-8-ssh-root`'s
+README mentions no simulator at all. `mgu-store`'s README has exactly
+one relevant line — "iDrive 8 is tested in an emulator only, not yet on
+a real car" — with no name, link, or setup instructions; nothing further
+turned up in its issues either. It reads like a private dev setup the
+author used personally, not a distributed tool. So Phase 8 does **not**
+integrate with "the mgu-store emulator" — there is no such integratable
+thing — and does not attempt to simulate the real root-gaining mechanism
+`idrive7-8-ssh-root` uses or mgu-store's actual install protocol, since
+neither is publicly documented and guessing at either would violate
+section 10. What it builds instead:
+
+- **A real simulated vehicle** (`testing::sim_vehicle`) — runs inside
+  DyNamik itself (Settings → Simulated vehicle), not a separate program.
+  Opens a genuine DoIP (ISO 13400-2) UDP responder (reusing
+  `connection::doip`'s real wire-format encode/decode, same as Phase 2)
+  and a plain TCP listener standing in for a head unit's SSH port. This
+  lets Stage 1 (vehicle identification) and the SSH Manager's
+  connectivity check succeed against something real on the wire, without
+  a car. It does **not** make the real `idrive7-8-ssh-root`/`mgu-store`
+  tools' own flash/install commands succeed if pointed at it — expect
+  those to fail, since the simulator has no reason to implement whatever
+  undocumented mechanism their real commands depend on.
+- **Testing Mode** (`AppState::testing_mode`/`testing_target_ip`,
+  `connection::bmw::detect_test_target`) — a setting distinct from
+  Simulation Mode (which fakes everything with canned data and does zero
+  I/O). Testing Mode keeps DyNamik's real detection code running but
+  points it at the configured target (the simulated vehicle above, by
+  default `127.0.0.1`) instead of requiring a physical 169.254.x.x
+  adapter. Mutually exclusive with Simulation Mode in both directions —
+  turning either on turns the other off, enforced in
+  `commands::set_simulation_mode`/`set_testing_mode`.
+- **Manual ENET Cable Test** (`enet_diagnostic_scan`, the "ENET Cable
+  Test" page) — for testing against a real BMW. Always runs the real
+  adapter enumeration and DoIP broadcast, ignoring both Simulation Mode
+  and Testing Mode, and reports each step individually (every link-local
+  adapter found, not just the first; whether the broadcast could be
+  sent; every Vehicle Announcement response received) rather than the
+  single pass/fail `bmw_detect_connection` returns.
+- **Fixed a real pre-existing gap**: the Settings page's Simulation Mode
+  toggle updated only `localStorage` and the sidebar badge — it never
+  actually called `set_simulation_mode`, so the backend's `AppState`
+  (which is what every real/simulated command actually reads) stayed at
+  its default regardless of what the toggle showed. `AppStateContext`
+  now pushes `simulationMode`/`testingMode`/`testingTargetIp` to the
+  backend on app start and on every change. This was found while wiring
+  Testing Mode's own toggle and fixed alongside it, since it's the same
+  mechanism.
+- Verified: cargo check, cargo test (74/74 passing, 11 new —
+  `connection::doip`'s new `encode_vehicle_announcement`/
+  `discover_vehicle_at`/`is_vehicle_identification_request`,
+  `connection::bmw::detect_test_target`, and `testing::sim_vehicle`),
+  tsc --noEmit, vite build all succeed.
 
 ## Implemented in Phase 7 (new)
 
@@ -291,6 +353,13 @@ wrapper + SSH Manager), Phase 5 (mgu-store installer wrapper), Phase 6
 
 ## Explicitly NOT implemented yet (placeholders only — do not treat as working)
 
+- **A real iDrive 7/8 simulator exercising the actual root-gaining tools**
+  — does not exist, publicly or inside this repo. Phase 8's "Simulated
+  vehicle" is DyNamik's own DoIP + TCP test double, built from the public
+  ISO 13400-2 standard, for exercising DyNamik's own detection and
+  workflow code. It cannot and does not make `idrive7-8-ssh-root` or
+  `mgu-store`'s real commands succeed — see "Implemented in Phase 8"
+  above for exactly what it does do.
 - **E-Sys backup/restore guidance inside E-Sys itself** — DyNamik can detect and launch E-Sys, and can verify the files the customer exports from it, but does not (and, without documented E-Sys automation, cannot safely) drive E-Sys's own UI to perform the export/restore. The customer still does that part manually, guided by `tool_integration::esys::BACKUP_GUIDANCE`/`RESTORE_GUIDANCE` text.
 - **SSH-root key generation itself** — DyNamik never generates SSH keys; it only imports the file the upstream tool generates during flash/enable into the OS credential store. There is no DyNamik-side keypair generation, and none is planned — inventing one would duplicate behaviour the upstream tool already owns.
 - **A real head-unit software/firmware version in the Completion report** — the report (Stage 7) only states what DyNamik itself tracked (VIN, confirmed architecture, backup summary, SSH key status); it does not include MGU hardware/firmware version, since that still requires the SSH-root tool's `status` output to be parsed, which Phase 4 deliberately does not do (no documented stable format to parse — see Phase 4 notes above).

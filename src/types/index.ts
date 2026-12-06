@@ -126,10 +126,46 @@ export type EsysDetectionResult =
 
 export interface AppSettings {
   simulationMode: boolean;
+  testingMode: boolean;
+  testingTargetIp: string | null;
   esysInstallPath: string | null;
   sshRootToolPath: string | null;
   mguStoreInstallerPath: string | null;
   theme: "dark"; // dark is the only supported theme in Phase 1
+}
+
+// Matches src-tauri/src/testing/sim_vehicle.rs. Testing Mode is
+// distinct from Simulation Mode — see that module's doc comment.
+export interface SimVehicleConfig {
+  bindIp: string;
+  vin: string;
+  sshPort: number;
+}
+
+export interface SimVehicleStatus {
+  running: boolean;
+  config: SimVehicleConfig | null;
+  doipPort: number | null;
+  error: string | null;
+}
+
+// Matches src-tauri/src/connection/doip.rs VehicleAnnouncement.
+export interface VehicleAnnouncement {
+  vin: string;
+  logicalAddress: number;
+  eid: number[];
+  gid: number[];
+  furtherActionRequired: number;
+}
+
+// Matches src-tauri/src/commands.rs EnetDiagnosticResult — the manual,
+// always-real diagnostic used to test an actual ENET cable against an
+// actual car, regardless of Simulation/Testing Mode.
+export interface EnetDiagnosticResult {
+  linkLocalAdapters: string[];
+  doipRequestSent: boolean;
+  announcementsReceived: VehicleAnnouncement[];
+  error: string | null;
 }
 
 // Matches src-tauri/src/compatibility/mod.rs BmwArchitecture.

@@ -23,6 +23,7 @@ pub struct AppState {
     pub simulation_mode: RwLock<bool>,
     pub esys_install_path: RwLock<Option<String>>,
     pub ssh_root_tool_path: RwLock<Option<String>>,
+    pub mgu_store_installer_path: RwLock<Option<String>>,
     /// One flash-guard session for the app's lifetime. A `Mutex` because
     /// `SshRootSession::flash` needs `&mut self` — this is a low-frequency,
     /// user-initiated operation, not a hot path, so a simple lock is fine.
@@ -39,6 +40,7 @@ impl AppState {
             simulation_mode: RwLock::new(true),
             esys_install_path: RwLock::new(None),
             ssh_root_tool_path: RwLock::new(None),
+            mgu_store_installer_path: RwLock::new(None),
             ssh_root_session: Mutex::new(SshRootSession::default()),
         }
     }

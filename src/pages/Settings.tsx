@@ -4,7 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useAppState } from "@/state/AppStateContext";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
-import type { EsysDetectionResult, SshRootDetectionResult } from "@/types";
+import type { EsysDetectionResult, MguStoreDetectionResult, SshRootDetectionResult } from "@/types";
 
 const APP_VERSION = "0.1.0-dev";
 
@@ -14,6 +14,8 @@ export function SettingsPage() {
   const [detecting, setDetecting] = useState(false);
   const [sshRootResult, setSshRootResult] = useState<SshRootDetectionResult | null>(null);
   const [detectingSshRoot, setDetectingSshRoot] = useState(false);
+  const [mguStoreResult, setMguStoreResult] = useState<MguStoreDetectionResult | null>(null);
+  const [detectingMguStore, setDetectingMguStore] = useState(false);
 
   const pickEsysPath = async () => {
     const picked = await open({
@@ -59,6 +61,28 @@ export function SettingsPage() {
       setSshRootResult(result);
     } finally {
       setDetectingSshRoot(false);
+    }
+  };
+
+  const pickMguStorePath = async () => {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      title: "Select the mgu-store installer (install.ps1 or mgu-install.js)",
+    });
+    if (typeof picked === "string") {
+      updateSettings({ mguStoreInstallerPath: picked });
+    }
+  };
+
+  const detectMguStore = async () => {
+    setDetectingMguStore(true);
+    try {
+      await invoke("set_mgu_store_installer_path", { path: settings.mguStoreInstallerPath });
+      const result = await invoke<MguStoreDetectionResult>("mgu_store_detect");
+      setMguStoreResult(result);
+    } finally {
+      setDetectingMguStore(false);
     }
   };
 
@@ -153,6 +177,41 @@ export function SettingsPage() {
           . Either the prebuilt Windows executable or the Python script works — if you point at
           the script, DyNamik looks for a Python interpreter on PATH to run it with.
         </p>
+
+        <div className="form-row" style={{ marginTop: 18 }}>
+          <label>mgu-store installer path</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              type="text"
+              placeholder="Not set — browse to install.ps1, mgu-install.js, or their folder"
+              value={settings.mguStoreInstallerPath ?? ""}
+              onChange={(e) => updateSettings({ mguStoreInstallerPath: e.target.value || null })}
+              style={{ flex: 1 }}
+            />
+            <button className="btn btn-secondary" onClick={pickMguStorePath} type="button">
+              Browse…
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={detectMguStore}
+              disabled={detectingMguStore}
+              type="button"
+            >
+              {detectingMguStore ? "Checking…" : "Detect"}
+            </button>
+          </div>
+        </div>
+
+        {mguStoreResult && <MguStoreResultBadge result={mguStoreResult} />}
+
+        <p style={{ color: "var(--dk-text-muted)", fontSize: 12.5, margin: "10px 0 0" }}>
+          A separate, open-source tool (not bundled with DyNamik) from{" "}
+          <code style={{ fontFamily: "var(--dk-font-mono)" }}>
+            github.com/robertnisipeanu/mgu-store
+          </code>{" "}
+          (GPL-3.0-or-later). Either the PowerShell installer or the Node.js alternative works —
+          DyNamik looks for a matching interpreter (PowerShell/Node) on PATH.
+        </p>
       </div>
 
       <div className="grid-2">
@@ -219,6 +278,28 @@ function SshRootResultBadge({ result }: { result: SshRootDetectionResult }) {
     return (
       <Badge variant="warning">
         Script found at {result.PythonNotFound.toolPath}, but no Python interpreter on PATH
+      </Badge>
+    );
+  }
+  return <Badge variant="warning">Not found at {result.NotFound.checkedPath}</Badge>;
+}
+
+function MguStoreResultBadge({ result }: { result: MguStoreDetectionResult }) {
+  if (result === "NotConfigured") {
+    return <Badge variant="muted">No path configured</Badge>;
+  }
+  if ("Detected" in result) {
+    const { toolPath, kind, interpreter } = result.Detected;
+    return (
+      <Badge variant="success">
+        Found ({kind === "NodeScript" ? "Node" : "PowerShell"}, via {interpreter}) at {toolPath}
+      </Badge>
+    );
+  }
+  if ("InterpreterNotFound" in result) {
+    return (
+      <Badge variant="warning">
+        Script found at {result.InterpreterNotFound.toolPath}, but no matching interpreter on PATH
       </Badge>
     );
   }

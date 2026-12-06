@@ -5,6 +5,7 @@ import { Badge } from "@/components/Badge";
 import { WorkflowStepper } from "@/components/WorkflowStepper";
 import { BackupPanel } from "@/components/BackupPanel";
 import { SshRootPanel } from "@/components/SshRootPanel";
+import { McuStorePanel } from "@/components/McuStorePanel";
 import { useAppState } from "@/state/AppStateContext";
 import type { BmwModelReferenceEntry, WorkflowStage } from "@/types";
 
@@ -118,6 +119,7 @@ export function BmwPage() {
         <>
           <BackupPanel vin={lastScannedVin} />
           <SshRootPanel vin={lastScannedVin} />
+          <McuStorePanel vin={lastScannedVin} />
         </>
       ) : (
         <div className="card">

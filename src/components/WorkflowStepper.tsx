@@ -4,7 +4,7 @@ export function WorkflowStepper({ stages }: { stages: WorkflowStage[] }) {
   return (
     <div className="stepper">
       {stages.map((stage, i) => (
-        <div key={stage.id} className={`stepper-item${stage.state === "locked" ? " locked" : ""}`}>
+        <div key={stage.id} className={`stepper-item${stage.state !== "available" ? ` ${stage.state}` : ""}`}>
           <div className="stepper-index">{i + 1}</div>
           <div>
             <div className="stepper-title">{stage.title}</div>

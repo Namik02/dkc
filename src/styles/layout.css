@@ -255,6 +255,16 @@
   color: var(--dk-text-muted);
 }
 
+.stepper-item.complete .stepper-index {
+  background: var(--dk-success, #1f7a4d);
+  color: #fff;
+}
+
+.stepper-item.failed .stepper-index {
+  background: var(--dk-danger, #8a2c2c);
+  color: #fff;
+}
+
 .stepper-title {
   font-weight: 600;
   font-size: 13.5px;

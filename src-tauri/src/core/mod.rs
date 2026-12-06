@@ -5,6 +5,7 @@
 //! copy, so there is exactly one place that decides whether a real
 //! vehicle-facing operation is allowed to run.
 
+use crate::installation::WorkflowSession;
 use crate::tool_integration::ssh_root::SshRootSession;
 use std::sync::{Mutex, RwLock};
 
@@ -28,6 +29,10 @@ pub struct AppState {
     /// `SshRootSession::flash` needs `&mut self` — this is a low-frequency,
     /// user-initiated operation, not a hot path, so a simple lock is fine.
     pub ssh_root_session: Mutex<SshRootSession>,
+    /// The single guided-workflow session for the app's lifetime (section
+    /// 5 / section 6 module 8). Reset explicitly on a new vehicle scan or
+    /// after a failure — never silently restarted mid-flow.
+    pub workflow_session: Mutex<WorkflowSession>,
 }
 
 impl AppState {
@@ -42,6 +47,7 @@ impl AppState {
             ssh_root_tool_path: RwLock::new(None),
             mgu_store_installer_path: RwLock::new(None),
             ssh_root_session: Mutex::new(SshRootSession::default()),
+            workflow_session: Mutex::new(WorkflowSession::default()),
         }
     }
 

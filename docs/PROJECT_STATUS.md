@@ -5,9 +5,60 @@ truth for what is implemented, partially implemented, or a placeholder.
 Nothing here should be taken as "working" beyond what's stated.
 This covers Phase 1 (Application foundation), Phase 2 (BMW vehicle
 connection), Phase 3 (E-Sys integration + backup), Phase 4 (SSH Root
-wrapper + SSH Manager) and Phase 5 (mgu-store installer wrapper).
+wrapper + SSH Manager), Phase 5 (mgu-store installer wrapper) and Phase 6
+(complete workflow integration).
 
-## Implemented in Phase 5 (new)
+## Implemented in Phase 6 (new)
+
+- **Installation Manager wired up** — `installation::WorkflowSession`
+  (modeled since Phase 1 but never connected to anything) now lives in
+  `AppState` and is exposed via `workflow_current_stage`,
+  `workflow_advance`, `workflow_is_failed`, `workflow_mark_failed` and
+  `workflow_reset`. The BMW page's stepper now reflects the real current
+  stage instead of a hardcoded mockup, and each stage's panel only
+  becomes usable once the session has actually reached it — the UI can't
+  be talked into skipping ahead, because the backend's own
+  `complete_current_and_advance` refuses an out-of-order call regardless
+  of what the frontend sends.
+- **Stage 1 (Vehicle identification)** auto-completes the moment a scan
+  returns a VIN (the real signal Phase 2 already produced) — no separate
+  "confirm" step was meaningful here since the scan itself is the
+  identification.
+- **Stage 2 (Preparation)** — new, real where it can be: the ENET
+  connection check and E-Sys detection re-use the exact same backend
+  calls as the Scan and Settings pages. "Parked" and "stable power" stay
+  honest, explicit self-reported checkboxes — DyNamik has no sensor for
+  either, and the UI says so rather than implying otherwise.
+- **Stage 3 (Backup)** — unchanged real logic from Phase 3; now gated by,
+  and advances, the real workflow stage via an explicit "Confirm
+  backup — continue" action rather than being usable at any time.
+- **Stage 4 (SSH Root)** — unchanged real logic from Phase 4; a
+  successful flash now auto-advances the stage, and any flash failure
+  (thrown error or a reported non-zero exit) calls `workflow_mark_failed`
+  — consistent with flash already being single-attempt by design.
+  Architecture/compatibility confirmation is now a single piece of state
+  lifted to the BMW page, shared with the mgu-store and completion
+  panels, instead of being re-confirmed independently in each.
+- **Stage 5 (Restore coding)** — new. Uses the real `esys::guard_restore`
+  gate added in Phase 3 but never wired to any command until now
+  (`esys_guard_restore`): requires a verified backup, a VIN match, and
+  explicit confirmation before the stage can complete. The actual
+  coding-restore write still happens inside E-Sys, performed by the
+  customer — this stage's real contribution is the gate, not the write.
+- **Stage 6 (Install MGU Store)** — unchanged real logic from Phase 5; a
+  successful install now auto-advances the stage.
+- **Stage 7 (Completion)** — new. A real report assembled from what
+  DyNamik itself tracked this session: VIN, the confirmed architecture/
+  compatibility, the backup summary (`backup_get_summary`), and SSH key
+  provisioning status. Deliberately does not invent fields DyNamik has
+  no real source for (head unit software version, Digital Key pairing
+  status) — see the "Explicitly NOT implemented" section below. Offers
+  "Start a new guided session," which resets the workflow and clears the
+  scanned vehicle so the next scan starts clean.
+- Verified: cargo check, cargo test (64/64 passing, 2 new), tsc --noEmit,
+  vite build all succeed.
+
+## Implemented in Phase 5
 
 - **mgu-store installer detection** (`tool_integration::mgu_store::detect`)
   — real filesystem check for either of the upstream project's two
@@ -192,7 +243,9 @@ wrapper + SSH Manager) and Phase 5 (mgu-store installer wrapper).
 
 - **E-Sys backup/restore guidance inside E-Sys itself** — DyNamik can detect and launch E-Sys, and can verify the files the customer exports from it, but does not (and, without documented E-Sys automation, cannot safely) drive E-Sys's own UI to perform the export/restore. The customer still does that part manually, guided by `tool_integration::esys::BACKUP_GUIDANCE`/`RESTORE_GUIDANCE` text.
 - **SSH-root key generation itself** — DyNamik never generates SSH keys; it only imports the file the upstream tool generates during flash/enable into the OS credential store. There is no DyNamik-side keypair generation, and none is planned — inventing one would duplicate behaviour the upstream tool already owns.
-- **Installation Manager execution** — the state machine's stage *definitions* exist and match section 5 exactly, but the stages are not yet wired together into one guided, automatic walk from Stage 1 through Stage 7 — each stage's real logic now exists (Stages 1-2 since Phase 2, Stage 3 since Phase 3, Stage 4 since Phase 4, Stage 6 since Phase 5) and is independently callable from the BMW page, but the UI doesn't yet lock/unlock them as a single sequential flow, and Stage 5 (Restore coding, beyond its guard logic) still has no dedicated panel. Planned: Phase 6.
+- **A real head-unit software/firmware version in the Completion report** — the report (Stage 7) only states what DyNamik itself tracked (VIN, confirmed architecture, backup summary, SSH key status); it does not include MGU hardware/firmware version, since that still requires the SSH-root tool's `status` output to be parsed, which Phase 4 deliberately does not do (no documented stable format to parse — see Phase 4 notes above).
+- **Digital Key pairing status** — never asserted anywhere in the app; the upstream README doesn't document SSH-root's effect on it either way, and section 4.4 requires not understating risk, not inventing a status.
+- **Packaged installer running all 7 stages against a real vehicle end-to-end** — every stage's logic is real and genuinely gated by the Installation Manager now, but none of it has been exercised against an actual BMW; see the Simulation-Mode note in each phase's section above for what has and hasn't been tested against real hardware.
 - **Exact infotainment generation confirmation** is real as of Phase 4, but manual: DyNamik runs the SSH-root tool's `status` command and shows its raw output, and the user reads it themselves to pick the matching architecture, which is what actually drives `bmw_check_compatibility` now. DyNamik does not auto-parse `status`'s output, because the upstream README doesn't document a stable format to parse — auto-detecting this would mean guessing at an undocumented format, which section 10 rules out.
 - **Update Manager** — empty module, no logic.
 - **Central/remote database** — only the local schema exists; no sync layer.

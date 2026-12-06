@@ -6,6 +6,7 @@ use crate::backup::{self, ArtefactStatus, BackupArtefactKind, BackupManifest};
 use crate::compatibility::{self, BmwArchitecture, CompatibilityResult, CompatibilityStatus};
 use crate::connection::{self, ConnectionMethod, ConnectionStatus};
 use crate::core::AppState;
+use crate::installation::Stage;
 use crate::ssh_manager::{self, KeyStatus, OsKeyringStore};
 use crate::tool_integration::esys::{self, EsysDetectionResult};
 use crate::tool_integration::mgu_store::{self, MguStoreDetectionResult, MguStorePrecondition};
@@ -286,4 +287,78 @@ pub fn mgu_store_install(
         head_unit_port,
     )
     .map_err(|e| e.to_string())
+}
+
+// --- Installation Manager (guided workflow, section 5 / 6-module-8) ---
+//
+// The state machine itself (`installation::WorkflowSession`) enforces
+// "no skipping stages" and "no advancing past a failure" — these
+// commands are a thin IPC surface over it, not a second copy of the
+// rules.
+
+#[tauri::command]
+pub fn workflow_current_stage(state: State<AppState>) -> Stage {
+    state.workflow_session.lock().unwrap().current_stage()
+}
+
+#[tauri::command]
+pub fn workflow_is_failed(state: State<AppState>) -> bool {
+    state.workflow_session.lock().unwrap().is_failed()
+}
+
+/// Advances to the next stage. Each stage's *real* completion condition
+/// (a verified backup, a successful flash, a successful install, etc.)
+/// is checked by the calling UI before this is invoked — this command
+/// only enforces that the advance itself is in-order and not past a
+/// failure, via the same `WorkflowSession` guard every other caller
+/// shares.
+#[tauri::command]
+pub fn workflow_advance(state: State<AppState>) -> Result<Stage, String> {
+    let mut session = state.workflow_session.lock().unwrap();
+    session
+        .complete_current_and_advance()
+        .map_err(|e| e.to_string())?;
+    Ok(session.current_stage())
+}
+
+#[tauri::command]
+pub fn workflow_mark_failed(state: State<AppState>) {
+    state.workflow_session.lock().unwrap().mark_failed();
+}
+
+/// Starts a fresh guided session — used when a new vehicle is scanned,
+/// or deliberately by the user after a failure (never automatically:
+/// "never reflash as troubleshooting" means a failed session doesn't
+/// quietly reset itself).
+#[tauri::command]
+pub fn workflow_reset(state: State<AppState>) -> Stage {
+    let mut session = state.workflow_session.lock().unwrap();
+    session.reset();
+    session.current_stage()
+}
+
+// --- E-Sys restoration guard (section 4.3/4.4, Stage 5) ---
+
+/// Real gating logic for the Restore Coding stage — requires a verified
+/// backup, a matching VIN between that backup and the connected
+/// vehicle, and explicit user confirmation before DyNamik will consider
+/// a coding-restore step allowed to proceed. The actual write happens
+/// inside E-Sys itself, performed by the customer — see
+/// `tool_integration::esys::RESTORE_GUIDANCE`.
+/// Static guidance text, kept in one place (`esys::RESTORE_GUIDANCE`) so
+/// the frontend doesn't carry its own copy that can drift out of sync.
+#[tauri::command]
+pub fn esys_restore_guidance() -> &'static str {
+    esys::RESTORE_GUIDANCE
+}
+
+#[tauri::command]
+pub fn esys_guard_restore(
+    backup_verified: bool,
+    backup_vin: String,
+    connected_vin: String,
+    user_confirmed: bool,
+) -> Result<(), String> {
+    esys::guard_restore(backup_verified, &backup_vin, &connected_vin, user_confirmed)
+        .map_err(|e| e.to_string())
 }

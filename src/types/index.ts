@@ -77,6 +77,19 @@ export interface WorkflowStage {
   state: WorkflowStageState;
 }
 
+// Matches src-tauri/src/installation/mod.rs Stage::ORDER exactly — the
+// backend enforces this same order in WorkflowSession; this is the
+// mirror used to compute each stage's displayed state.
+export const WORKFLOW_STAGE_ORDER: WorkflowStageId[] = [
+  "vehicle_identification",
+  "preparation",
+  "backup",
+  "ssh_root",
+  "restore_coding",
+  "install_mgu_store",
+  "completion",
+];
+
 // Matches src-tauri/src/backup/mod.rs BackupArtefactKind — the exact
 // snake_case strings its #[serde(rename_all = "snake_case")] produces.
 export type BackupArtefactKind = "vehicle_order_fa" | "ecu_configuration_svt" | "coding_data_ncd_cafd";

@@ -57,6 +57,13 @@ fn main() {
             commands::mgu_store_detect,
             commands::mgu_store_check_preconditions,
             commands::mgu_store_install,
+            commands::workflow_current_stage,
+            commands::workflow_is_failed,
+            commands::workflow_advance,
+            commands::workflow_mark_failed,
+            commands::workflow_reset,
+            commands::esys_guard_restore,
+            commands::esys_restore_guidance,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DyNamik");

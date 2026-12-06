@@ -1,0 +1,86 @@
+/* DyNamik dark theme — design tokens.
+   Professional automotive software appearance: dark base, restrained accent,
+   clean typography, minimal clutter. */
+
+:root {
+  /* Surfaces */
+  --dk-bg-0: #0b0d10;        /* app background */
+  --dk-bg-1: #121418;        /* panel background */
+  --dk-bg-2: #1a1d22;        /* raised panel / card */
+  --dk-bg-3: #22262c;        /* hover / active surface */
+  --dk-border: #2a2e35;
+
+  /* Text */
+  --dk-text-primary: #eef1f5;
+  --dk-text-secondary: #9aa3af;
+  --dk-text-muted: #6b7280;
+
+  /* Brand accent */
+  --dk-accent: #3aa6ff;
+  --dk-accent-strong: #1f8fef;
+  --dk-accent-soft: rgba(58, 166, 255, 0.12);
+
+  /* Status */
+  --dk-success: #34d399;
+  --dk-warning: #f59e0b;
+  --dk-danger: #ef4444;
+  --dk-info: #38bdf8;
+
+  /* Simulation mode */
+  --dk-sim: #a855f7;
+  --dk-sim-soft: rgba(168, 85, 247, 0.14);
+
+  /* Typography */
+  --dk-font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --dk-font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  /* Spacing */
+  --dk-space-1: 4px;
+  --dk-space-2: 8px;
+  --dk-space-3: 12px;
+  --dk-space-4: 16px;
+  --dk-space-5: 24px;
+  --dk-space-6: 32px;
+
+  --dk-radius-sm: 6px;
+  --dk-radius-md: 10px;
+  --dk-radius-lg: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--dk-bg-0);
+  color: var(--dk-text-primary);
+  font-family: var(--dk-font);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+a {
+  color: var(--dk-accent);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--dk-bg-3);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

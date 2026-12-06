@@ -5,7 +5,8 @@
 //! copy, so there is exactly one place that decides whether a real
 //! vehicle-facing operation is allowed to run.
 
-use std::sync::RwLock;
+use crate::tool_integration::ssh_root::SshRootSession;
+use std::sync::{Mutex, RwLock};
 
 /// The OS application-data root DyNamik writes logs, backups and other
 /// local state under. Minimal stand-in for a full `dirs`-crate
@@ -21,6 +22,11 @@ pub fn app_data_dir() -> std::path::PathBuf {
 pub struct AppState {
     pub simulation_mode: RwLock<bool>,
     pub esys_install_path: RwLock<Option<String>>,
+    pub ssh_root_tool_path: RwLock<Option<String>>,
+    /// One flash-guard session for the app's lifetime. A `Mutex` because
+    /// `SshRootSession::flash` needs `&mut self` — this is a low-frequency,
+    /// user-initiated operation, not a hot path, so a simple lock is fine.
+    pub ssh_root_session: Mutex<SshRootSession>,
 }
 
 impl AppState {
@@ -32,6 +38,8 @@ impl AppState {
         Self {
             simulation_mode: RwLock::new(true),
             esys_install_path: RwLock::new(None),
+            ssh_root_tool_path: RwLock::new(None),
+            ssh_root_session: Mutex::new(SshRootSession::default()),
         }
     }
 

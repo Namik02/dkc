@@ -4,7 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useAppState } from "@/state/AppStateContext";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
-import type { EsysDetectionResult } from "@/types";
+import type { EsysDetectionResult, SshRootDetectionResult } from "@/types";
 
 const APP_VERSION = "0.1.0-dev";
 
@@ -12,6 +12,8 @@ export function SettingsPage() {
   const { settings, updateSettings } = useAppState();
   const [esysResult, setEsysResult] = useState<EsysDetectionResult | null>(null);
   const [detecting, setDetecting] = useState(false);
+  const [sshRootResult, setSshRootResult] = useState<SshRootDetectionResult | null>(null);
+  const [detectingSshRoot, setDetectingSshRoot] = useState(false);
 
   const pickEsysPath = async () => {
     const picked = await open({
@@ -35,6 +37,28 @@ export function SettingsPage() {
       setEsysResult(result);
     } finally {
       setDetecting(false);
+    }
+  };
+
+  const pickSshRootPath = async () => {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      title: "Select the SSH-root tool (MGU-SSH.exe or ssh_enable.py)",
+    });
+    if (typeof picked === "string") {
+      updateSettings({ sshRootToolPath: picked });
+    }
+  };
+
+  const detectSshRoot = async () => {
+    setDetectingSshRoot(true);
+    try {
+      await invoke("set_ssh_root_tool_path", { path: settings.sshRootToolPath });
+      const result = await invoke<SshRootDetectionResult>("ssh_root_detect");
+      setSshRootResult(result);
+    } finally {
+      setDetectingSshRoot(false);
     }
   };
 
@@ -94,6 +118,41 @@ export function SettingsPage() {
           validate the installation's version or that it's a genuine, legitimately obtained
           copy. DyNamik never bundles or redistributes E-Sys itself.
         </p>
+
+        <div className="form-row" style={{ marginTop: 18 }}>
+          <label>SSH-root tool path (idrive7-8-ssh-root)</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              type="text"
+              placeholder="Not set — browse to MGU-SSH.exe, ssh_enable.py, or their folder"
+              value={settings.sshRootToolPath ?? ""}
+              onChange={(e) => updateSettings({ sshRootToolPath: e.target.value || null })}
+              style={{ flex: 1 }}
+            />
+            <button className="btn btn-secondary" onClick={pickSshRootPath} type="button">
+              Browse…
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={detectSshRoot}
+              disabled={detectingSshRoot}
+              type="button"
+            >
+              {detectingSshRoot ? "Checking…" : "Detect"}
+            </button>
+          </div>
+        </div>
+
+        {sshRootResult && <SshRootResultBadge result={sshRootResult} />}
+
+        <p style={{ color: "var(--dk-text-muted)", fontSize: 12.5, margin: "10px 0 0" }}>
+          A separate, open-source tool (not bundled with DyNamik) from{" "}
+          <code style={{ fontFamily: "var(--dk-font-mono)" }}>
+            github.com/cauliflowermossgrape/idrive7-8-ssh-root
+          </code>
+          . Either the prebuilt Windows executable or the Python script works — if you point at
+          the script, DyNamik looks for a Python interpreter on PATH to run it with.
+        </p>
       </div>
 
       <div className="grid-2">
@@ -139,6 +198,29 @@ function EsysResultBadge({ result }: { result: EsysDetectionResult }) {
   }
   if ("Detected" in result) {
     return <Badge variant="success">Found at {result.Detected.installPath}</Badge>;
+  }
+  return <Badge variant="warning">Not found at {result.NotFound.checkedPath}</Badge>;
+}
+
+function SshRootResultBadge({ result }: { result: SshRootDetectionResult }) {
+  if (result === "NotConfigured") {
+    return <Badge variant="muted">No path configured</Badge>;
+  }
+  if ("Detected" in result) {
+    const { toolPath, kind, pythonInterpreter } = result.Detected;
+    return (
+      <Badge variant="success">
+        Found ({kind === "PythonScript" ? `script, via ${pythonInterpreter}` : "executable"}) at{" "}
+        {toolPath}
+      </Badge>
+    );
+  }
+  if ("PythonNotFound" in result) {
+    return (
+      <Badge variant="warning">
+        Script found at {result.PythonNotFound.toolPath}, but no Python interpreter on PATH
+      </Badge>
+    );
   }
   return <Badge variant="warning">Not found at {result.NotFound.checkedPath}</Badge>;
 }

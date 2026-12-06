@@ -114,8 +114,42 @@ export type EsysDetectionResult =
 export interface AppSettings {
   simulationMode: boolean;
   esysInstallPath: string | null;
+  sshRootToolPath: string | null;
   theme: "dark"; // dark is the only supported theme in Phase 1
 }
+
+// Matches src-tauri/src/compatibility/mod.rs BmwArchitecture.
+export type BmwArchitecture = "id7" | "id8-bdc3" | "id8-bcp";
+
+export const BMW_ARCHITECTURES: { value: BmwArchitecture; label: string }[] = [
+  { value: "id7", label: "iDrive 7 MGU" },
+  { value: "id8-bdc3", label: "iDrive 8 MGU (BDC3)" },
+  { value: "id8-bcp", label: "iDrive 8 MGU (BCP)" },
+];
+
+// Matches src-tauri/src/tool_integration/ssh_root.rs SshRootDetectionResult.
+export type SshRootToolKind = "Executable" | "PythonScript";
+
+export type SshRootDetectionResult =
+  | "NotConfigured"
+  | { NotFound: { checkedPath: string } }
+  | { Detected: { toolPath: string; kind: SshRootToolKind; pythonInterpreter: string | null } }
+  | { PythonNotFound: { toolPath: string } };
+
+// Matches src-tauri/src/tool_integration/ssh_root.rs SshRootExecutionResult.
+// stdout/stderr are the tool's raw, unparsed output — DyNamik doesn't
+// attempt to extract structured fields (e.g. architecture) from `status`
+// output, since the upstream README doesn't document a stable format.
+export interface SshRootExecutionResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  success: boolean;
+}
+
+// Matches src-tauri/src/ssh_manager/mod.rs KeyStatus. `fingerprint` is a
+// SHA-256 over the stored key file — never the key material itself.
+export type KeyStatus = "NotProvisioned" | { Provisioned: { fingerprint: string } };
 
 export interface InstallationLogEntry {
   timestamp: string;

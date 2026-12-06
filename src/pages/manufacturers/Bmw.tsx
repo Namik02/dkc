@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/Badge";
 import { WorkflowStepper } from "@/components/WorkflowStepper";
 import { BackupPanel } from "@/components/BackupPanel";
+import { SshRootPanel } from "@/components/SshRootPanel";
 import { useAppState } from "@/state/AppStateContext";
 import type { BmwModelReferenceEntry, WorkflowStage } from "@/types";
 
@@ -114,7 +115,10 @@ export function BmwPage() {
       </div>
 
       {lastScannedVin ? (
-        <BackupPanel vin={lastScannedVin} />
+        <>
+          <BackupPanel vin={lastScannedVin} />
+          <SshRootPanel vin={lastScannedVin} />
+        </>
       ) : (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Backup</h3>
